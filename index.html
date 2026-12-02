@@ -1,0 +1,463 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amazon FBA Scanner</title>
+
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f1f3f5;
+  margin: 0;
+  padding: 15px;
+}
+
+.container {
+  max-width: 600px;
+  margin: auto;
+}
+
+h1 { text-align: center; }
+
+.card {
+  background: white;
+  padding: 15px;
+  border-radius: 12px;
+  margin-bottom: 15px;
+}
+
+button {
+  border: none;
+  padding: 13px;
+  border-radius: 8px;
+  color: white;
+  background: #1677d2;
+  font-size: 15px;
+  cursor: pointer;
+  margin: 4px 0;
+}
+
+button:disabled { opacity: .5; }
+
+input {
+  width: 100%;
+  padding: 13px;
+  margin: 7px 0;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+video {
+  width: 100%;
+  background: black;
+  border-radius: 10px;
+}
+
+.full { width: 100%; }
+
+.success { background: #168447; }
+.danger { background: #c62828; }
+.orange { background: #e58b00; }
+
+.stats {
+  display: flex;
+  justify-content: space-around;
+  text-align: center;
+}
+
+.stat strong {
+  display: block;
+  font-size: 25px;
+}
+
+.item {
+  border-bottom: 1px solid #ddd;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+small { color: #666; }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>📦 Amazon FBA Scanner</h1>
+
+<div class="card">
+  <h3>📊 Statistiques</h3>
+  <div class="stats">
+    <div class="stat">
+      <strong id="total">0</strong>
+      <small>Unités</small>
+    </div>
+    <div class="stat">
+      <strong id="unique">0</strong>
+      <small>EAN uniques</small>
+    </div>
+    <div class="stat">
+      <strong id="cartons">0</strong>
+      <small>Cartons</small>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>📷 Scanner un produit</h3>
+
+  <video id="video" muted playsinline></video>
+
+  <button class="full" onclick="startScanner()">
+    ▶ Démarrer le scanner
+  </button>
+
+  <button class="full danger" onclick="stopScanner()">
+    ■ Arrêter le scanner
+  </button>
+
+  <p id="status">Scanner arrêté</p>
+  <p id="result"></p>
+</div>
+
+<div class="card">
+  <h3>⌨️ Saisie manuelle</h3>
+
+  <input id="eanInput"
+         type="text"
+         inputmode="numeric"
+         placeholder="Entrer le code EAN">
+
+  <button class="full success" onclick="addManual()">
+    Ajouter le produit
+  </button>
+</div>
+
+<div class="card">
+  <h3>📦 Gestion des cartons</h3>
+
+  <input id="cartonInput"
+         placeholder="Nom du carton (ex : CARTON 1)">
+
+  <button class="full orange" onclick="newCarton()">
+    Créer / sélectionner un carton
+  </button>
+
+  <p>Carton actif : <strong id="activeCarton">Aucun</strong></p>
+</div>
+
+<div class="card">
+  <h3>📋 Historique des scans</h3>
+
+  <div id="history"></div>
+
+  <button class="full" onclick="exportCSV()">
+    📥 Exporter CSV
+  </button>
+
+  <button class="full success" onclick="sendAllTelegram()">
+    📤 Envoyer vers Telegram
+  </button>
+
+  <button class="full danger" onclick="clearHistory()">
+    🗑 Effacer l'historique
+  </button>
+</div>
+
+</div>
+
+<script>
+const TELEGRAM_BOT_TOKEN = "TON_TOKEN_TELEGRAM";
+const TELEGRAM_CHAT_ID = "TON_CHAT_ID";
+
+let reader = null;
+let scanning = false;
+let lastScan = "";
+let lastScanTime = 0;
+
+let products = JSON.parse(
+  localStorage.getItem("fba_products") || "[]"
+);
+
+let carton = localStorage.getItem("fba_carton") || "";
+
+function save() {
+  localStorage.setItem(
+    "fba_products",
+    JSON.stringify(products)
+  );
+  render();
+}
+
+function validEAN(code) {
+  return /^\d{8}$|^\d{12,14}$/.test(code);
+}
+
+function addEAN(code) {
+  code = String(code).trim();
+
+  if (!validEAN(code)) {
+    alert("Code invalide : vérifie le code-barres.");
+    return;
+  }
+
+  let existing = products.find(
+    p => p.ean === code && p.carton === carton
+  );
+
+  if (existing) {
+    existing.quantity++;
+  } else {
+    products.push({
+      ean: code,
+      quantity: 1,
+      carton: carton || "Sans carton",
+      date: new Date().toLocaleString("fr-FR")
+    });
+  }
+
+  save();
+
+  document.getElementById("result").textContent =
+    "✅ Produit ajouté : " + code;
+
+  if (navigator.vibrate) navigator.vibrate(150);
+
+  sendToTelegram(code);
+}
+
+async function startScanner() {
+  if (scanning) return;
+
+  try {
+    reader = new ZXing.BrowserMultiFormatReader();
+
+    scanning = true;
+
+    document.getElementById("status").textContent =
+      "Recherche de la caméra...";
+
+    await reader.decodeFromVideoDevice(
+      undefined,
+      "video",
+      (result, error) => {
+        if (result) {
+          const code = result.getText();
+          const now = Date.now();
+
+          if (
+            code !== lastScan ||
+            now - lastScanTime > 2000
+          ) {
+            lastScan = code;
+            lastScanTime = now;
+            addEAN(code);
+          }
+        }
+      }
+    );
+
+    document.getElementById("status").textContent =
+      "📷 Scanner actif";
+
+  } catch (error) {
+    scanning = false;
+    document.getElementById("status").textContent =
+      "Erreur caméra : " + error.message;
+  }
+}
+
+function stopScanner() {
+  if (reader) {
+    reader.reset();
+    reader = null;
+  }
+
+  scanning = false;
+
+  document.getElementById("status").textContent =
+    "Scanner arrêté";
+}
+
+function addManual() {
+  const input = document.getElementById("eanInput");
+  const code = input.value.trim();
+
+  if (!code) return;
+
+  addEAN(code);
+  input.value = "";
+}
+
+function newCarton() {
+  const value = document.getElementById(
+    "cartonInput"
+  ).value.trim();
+
+  if (!value) {
+    alert("Entre un nom de carton.");
+    return;
+  }
+
+  carton = value;
+
+  localStorage.setItem("fba_carton", carton);
+
+  document.getElementById("activeCarton").textContent =
+    carton;
+}
+
+async function sendToTelegram(ean) {
+  if (
+    !TELEGRAM_BOT_TOKEN ||
+    TELEGRAM_BOT_TOKEN === "TON_TOKEN_TELEGRAM"
+  ) return;
+
+  try {
+    const response = await fetch(
+      "https://api.telegram.org/bot" +
+      TELEGRAM_BOT_TOKEN +
+      "/sendMessage",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          chat_id: TELEGRAM_CHAT_ID,
+          text: "📦 Amazon FBA\nEAN : " + ean +
+                "\nCarton : " + (carton || "Sans carton")
+        })
+      }
+    );
+
+    if (!response.ok) {
+      console.error("Erreur Telegram");
+    }
+  } catch (error) {
+    console.error("Telegram :", error);
+  }
+}
+
+async function sendAllTelegram() {
+  if (!products.length) {
+    alert("Aucun produit.");
+    return;
+  }
+
+  const text = products.map(p =>
+    p.ean + " | Quantité : " + p.quantity +
+    " | Carton : " + p.carton
+  ).join("\n");
+
+  if (!confirm("Envoyer tout l'historique vers Telegram ?")) {
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      "https://api.telegram.org/bot" +
+      TELEGRAM_BOT_TOKEN +
+      "/sendMessage",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          chat_id: TELEGRAM_CHAT_ID,
+          text: "📦 INVENTAIRE AMAZON FBA\n\n" + text
+        })
+      }
+    );
+
+    if (!response.ok) throw new Error("Telegram refuse l'envoi");
+
+    alert("Inventaire envoyé !");
+  } catch (error) {
+    alert("Erreur Telegram : " + error.message);
+  }
+}
+
+function exportCSV() {
+  let csv = "EAN;QUANTITE;CARTON;DATE\n";
+
+  products.forEach(p => {
+    csv += [
+      p.ean,
+      p.quantity,
+      p.carton,
+      p.date
+    ].join(";") + "\n";
+  });
+
+  const blob = new Blob(
+    ["\uFEFF" + csv],
+    { type: "text/csv;charset=utf-8;" }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+
+  a.href = url;
+  a.download = "ean.csv";
+  a.click();
+
+  URL.revokeObjectURL(url);
+}
+
+function clearHistory() {
+  if (!confirm("Effacer tout l'historique ?")) return;
+
+  products = [];
+  save();
+}
+
+function render() {
+  const total = products.reduce(
+    (sum, p) => sum + p.quantity, 0
+  );
+
+  const unique = products.length;
+
+  const cartons = new Set(
+    products.map(p => p.carton)
+  ).size;
+
+  document.getElementById("total").textContent = total;
+  document.getElementById("unique").textContent = unique;
+  document.getElementById("cartons").textContent = cartons;
+
+  document.getElementById("history").innerHTML =
+    products.map((p, i) => `
+      <div class="item">
+        <strong>${p.ean}</strong><br>
+        Quantité : ${p.quantity}<br>
+        Carton : ${p.carton}<br>
+        <small>${p.date}</small><br>
+        <button onclick="removeProduct(${i})"
+                class="danger">Supprimer</button>
+      </div>
+    `).join("");
+}
+
+function removeProduct(index) {
+  products.splice(index, 1);
+  save();
+}
+
+document.getElementById("activeCarton").textContent =
+  carton || "Aucun";
+
+render();
+</script>
+
+</body>
+</html>
