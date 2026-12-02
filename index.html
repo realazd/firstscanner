@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Firstscanner</title>
+<title>📦 FirstScanner – Propulsé par Nyuze 📲🚀</title>
 
 <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 
@@ -90,15 +90,15 @@ small { color: #666; }
 
 <div class="container">
 
-<h1>📦 Amazon FBA Scanner</h1>
+<h1>📦 FirstScanner – Propulsé par Nyuze 📲🚀</h1>
 
 <div class="card">
-<h3>📊 Statistiques</h3>
+<h3>ðŸ“Š Statistiques</h3>
 
 <div class="stats">
 <div class="stat">
 <strong id="total">0</strong>
-<small>Unités</small>
+<small>UnitÃ©s</small>
 </div>
 
 <div class="stat">
@@ -114,24 +114,24 @@ small { color: #666; }
 </div>
 
 <div class="card">
-<h3>📷 Scanner un produit</h3>
+<h3>ðŸ“· Scanner un produit</h3>
 
 <video id="video" muted playsinline></video>
 
 <button class="full" onclick="startScanner()">
-▶ Démarrer le scanner
+â–¶ DÃ©marrer le scanner
 </button>
 
 <button class="full danger" onclick="stopScanner()">
-■ Arrêter le scanner
+â–  ArrÃªter le scanner
 </button>
 
-<p id="status">Scanner arrêté</p>
+<p id="status">Scanner arrÃªtÃ©</p>
 <p id="result"></p>
 </div>
 
 <div class="card">
-<h3>⌨️ Saisie manuelle</h3>
+<h3>âŒ¨ï¸ Saisie manuelle</h3>
 
 <input
 id="eanInput"
@@ -146,7 +146,7 @@ Ajouter le produit
 </div>
 
 <div class="card">
-<h3>📦 Gestion des cartons</h3>
+<h3>ðŸ“¦ Gestion des cartons</h3>
 
 <input
 id="cartonInput"
@@ -154,27 +154,27 @@ placeholder="Nom du carton (ex : CARTON 1)"
 >
 
 <button class="full orange" onclick="newCarton()">
-Créer / sélectionner un carton
+CrÃ©er / sÃ©lectionner un carton
 </button>
 
 <p>Carton actif : <strong id="activeCarton">Aucun</strong></p>
 </div>
 
 <div class="card">
-<h3>📋 Historique des scans</h3>
+<h3>ðŸ“‹ Historique des scans</h3>
 
 <div id="history"></div>
 
 <button class="full" onclick="exportCSV()">
-📥 Exporter CSV
+ðŸ“¥ Exporter CSV
 </button>
 
 <button class="full success" onclick="sendAllTelegram()">
-📤 Envoyer vers Telegram
+ðŸ“¤ Envoyer vers Telegram
 </button>
 
 <button class="full danger" onclick="clearHistory()">
-🗑 Effacer l'historique
+ðŸ—‘ Effacer l'historique
 </button>
 </div>
 
@@ -212,7 +212,7 @@ function addEAN(code) {
   code = String(code).trim();
 
   if (!validEAN(code)) {
-    alert("Code invalide : vérifie le code-barres.");
+    alert("Code invalide : vÃ©rifie le code-barres.");
     return;
   }
 
@@ -234,7 +234,7 @@ function addEAN(code) {
   save();
 
   document.getElementById("result").textContent =
-    "✅ Produit ajouté : " + code;
+    "âœ… Produit ajoutÃ© : " + code;
 
   if (navigator.vibrate) {
     navigator.vibrate(150);
@@ -249,7 +249,7 @@ async function startScanner() {
     scanning = true;
 
     document.getElementById("status").textContent =
-      "Recherche de la caméra...";
+      "Recherche de la camÃ©ra...";
 
     await reader.decodeFromVideoDevice(
       undefined,
@@ -272,13 +272,13 @@ async function startScanner() {
     );
 
     document.getElementById("status").textContent =
-      "📷 Scanner actif";
+      "ðŸ“· Scanner actif";
 
   } catch (error) {
     scanning = false;
 
     document.getElementById("status").textContent =
-      "Erreur caméra : " + error.message;
+      "Erreur camÃ©ra : " + error.message;
   }
 }
 
@@ -291,7 +291,7 @@ function stopScanner() {
   scanning = false;
 
   document.getElementById("status").textContent =
-    "Scanner arrêté";
+    "Scanner arrÃªtÃ©";
 }
 
 function addManual() {
@@ -331,7 +331,7 @@ async function sendAllTelegram() {
 
   const text = products.map(p =>
     p.ean +
-    " | Quantité : " + p.quantity +
+    " | QuantitÃ© : " + p.quantity +
     " | Carton : " + p.carton
   ).join("\n");
 
@@ -350,7 +350,7 @@ async function sendAllTelegram() {
         },
         body: JSON.stringify({
           text:
-            "📦 INVENTAIRE AMAZON FBA\n\n" + text
+            "ðŸ“¦ INVENTAIRE AMAZON FBA\n\n" + text
         })
       }
     );
@@ -359,11 +359,11 @@ async function sendAllTelegram() {
 
     if (!response.ok || !result.ok) {
       throw new Error(
-        result.error || "Échec de l'envoi"
+        result.error || "Ã‰chec de l'envoi"
       );
     }
 
-    alert("Inventaire envoyé sur Telegram !");
+    alert("Inventaire envoyÃ© sur Telegram !");
 
   } catch (error) {
 
@@ -436,7 +436,7 @@ function render() {
     products.map((p, i) => `
       <div class="item">
         <strong>${p.ean}</strong><br>
-        Quantité : ${p.quantity}<br>
+        QuantitÃ© : ${p.quantity}<br>
         Carton : ${p.carton}<br>
         <small>${p.date}</small><br>
         <button
@@ -463,4 +463,5 @@ render();
 
 </body>
 </html>
+
 
