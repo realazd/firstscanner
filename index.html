@@ -174,8 +174,9 @@ small { color: #666; }
 </div>
 
 <script>
-const TELEGRAM_BOT_TOKEN = "TON_TOKEN_TELEGRAM";
-const TELEGRAM_CHAT_ID = "TON_CHAT_ID";
+
+const TELEGRAM_BOT_TOKEN = "";
+const TELEGRAM_CHAT_ID = "";
 
 let reader = null;
 let scanning = false;
@@ -230,7 +231,7 @@ function addEAN(code) {
 
   if (navigator.vibrate) navigator.vibrate(150);
 
-  sendToTelegram(code);
+  // Envoi individuel désactivé
 }
 
 async function startScanner() {
@@ -314,39 +315,8 @@ function newCarton() {
     carton;
 }
 
-async function sendToTelegram(ean) {
-  if (
-    !TELEGRAM_BOT_TOKEN ||
-    TELEGRAM_BOT_TOKEN === "TON_TOKEN_TELEGRAM"
-  ) return;
-
-  try {
-    const response = await fetch(
-      "https://api.telegram.org/bot" +
-      TELEGRAM_BOT_TOKEN +
-      "/sendMessage",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          chat_id: TELEGRAM_CHAT_ID,
-          text: "📦 Amazon FBA\nEAN : " + ean +
-                "\nCarton : " + (carton || "Sans carton")
-        })
-      }
-    );
-
-    if (!response.ok) {
-      console.error("Erreur Telegram");
-    }
-  } catch (error) {
-    console.error("Telegram :", error);
-  }
-}
-
 async function sendAllTelegram() {
+
   if (!products.length) {
     alert("Aucun produit.");
     return;
@@ -362,30 +332,35 @@ async function sendAllTelegram() {
   }
 
   try {
+
     const response = await fetch(
-      "https://api.telegram.org/bot" +
-      TELEGRAM_BOT_TOKEN +
-      "/sendMessage",
+      "https://noisy-bush-cb1d.elmnazdn.workers.dev",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          chat_id: TELEGRAM_CHAT_ID,
           text: "📦 INVENTAIRE AMAZON FBA\n\n" + text
         })
       }
     );
 
-    if (!response.ok) throw new Error("Telegram refuse l'envoi");
+    const result = await response.json();
 
-    alert("Inventaire envoyé !");
+    if (!response.ok || !result.ok) {
+      throw new Error(result.error || "Échec de l'envoi");
+    }
+
+    alert("Inventaire envoyé sur Telegram !");
+
   } catch (error) {
+
     alert("Erreur Telegram : " + error.message);
+
   }
 }
-
+  
 function exportCSV() {
   let csv = "EAN;QUANTITE;CARTON;DATE\n";
 
