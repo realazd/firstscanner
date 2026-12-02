@@ -97,12 +97,12 @@ h1 { text-align: center !important; white-space: nowrap !important; font-size: c
 <h1>📦 FirstScanner – Propulsé par Nyuze 📲🚀</h1>
 
 <div class="card">
-<h3>ðŸ“Š Statistiques</h3>
+<h3>📊 Statistiques</h3>
 
 <div class="stats">
 <div class="stat">
 <strong id="total">0</strong>
-<small>UnitÃ©s</small>
+<small>Unités</small>
 </div>
 
 <div class="stat">
@@ -118,19 +118,19 @@ h1 { text-align: center !important; white-space: nowrap !important; font-size: c
 </div>
 
 <div class="card">
-<h3>ðŸ“· Scanner un produit</h3>
+<h3>📷 Scanner un produit</h3>
 
 <video id="video" muted playsinline></video>
 
 <button class="full" onclick="startScanner()">
-â–¶ DÃ©marrer le scanner
+▶ Démarrer le scanner
 </button>
 
 <button class="full danger" onclick="stopScanner()">
-â–  ArrÃªter le scanner
+■ Arrêter le scanner
 </button>
 
-<p id="status">Scanner arrÃªtÃ©</p>
+<p id="status">Scanner arrêté</p>
 <p id="result"></p>
 </div>
 
@@ -150,7 +150,7 @@ Ajouter le produit
 </div>
 
 <div class="card">
-<h3>ðŸ“¦ Gestion des cartons</h3>
+<h3>📦 Gestion des cartons</h3>
 
 <input
 id="cartonInput"
@@ -158,27 +158,27 @@ placeholder="Nom du carton (ex : CARTON 1)"
 >
 
 <button class="full orange" onclick="newCarton()">
-CrÃ©er / sÃ©lectionner un carton
+Créer / sélectionner un carton
 </button>
 
 <p>Carton actif : <strong id="activeCarton">Aucun</strong></p>
 </div>
 
 <div class="card">
-<h3>ðŸ“‹ Historique des scans</h3>
+<h3>📋 Historique des scans</h3>
 
 <div id="history"></div>
 
 <button class="full" onclick="exportCSV()">
-ðŸ“¥ Exporter CSV
+📥 Exporter CSV
 </button>
 
 <button class="full success" onclick="sendAllTelegram()">
-ðŸ“¤ Envoyer vers Telegram
+📤 Envoyer vers Telegram
 </button>
 
 <button class="full danger" onclick="clearHistory()">
-ðŸ—‘ Effacer l'historique
+🗑 Effacer l'historique
 </button>
 </div>
 
@@ -216,7 +216,7 @@ function addEAN(code) {
   code = String(code).trim();
 
   if (!validEAN(code)) {
-    alert("Code invalide : vÃ©rifie le code-barres.");
+    alert("Code invalide : vérifie le code-barres.");
     return;
   }
 
@@ -238,7 +238,7 @@ function addEAN(code) {
   save();
 
   document.getElementById("result").textContent =
-    "âœ… Produit ajoutÃ© : " + code;
+    "✅ Produit ajouté : " + code;
 
   if (navigator.vibrate) {
     navigator.vibrate(150);
@@ -253,7 +253,7 @@ async function startScanner() {
     scanning = true;
 
     document.getElementById("status").textContent =
-      "Recherche de la camÃ©ra...";
+      "Recherche de la caméra...";
 
     await reader.decodeFromVideoDevice(
       undefined,
@@ -276,13 +276,13 @@ async function startScanner() {
     );
 
     document.getElementById("status").textContent =
-      "ðŸ“· Scanner actif";
+      "📷 Scanner actif";
 
   } catch (error) {
     scanning = false;
 
     document.getElementById("status").textContent =
-      "Erreur camÃ©ra : " + error.message;
+      "Erreur caméra : " + error.message;
   }
 }
 
@@ -295,7 +295,7 @@ function stopScanner() {
   scanning = false;
 
   document.getElementById("status").textContent =
-    "Scanner arrÃªtÃ©";
+    "Scanner arrêté";
 }
 
 function addManual() {
@@ -335,7 +335,7 @@ async function sendAllTelegram() {
 
   const text = products.map(p =>
     p.ean +
-    " | QuantitÃ© : " + p.quantity +
+    " | Quantité : " + p.quantity +
     " | Carton : " + p.carton
   ).join("\n");
 
@@ -354,7 +354,7 @@ async function sendAllTelegram() {
         },
         body: JSON.stringify({
           text:
-            "ðŸ“¦ INVENTAIRE AMAZON FBA\n\n" + text
+            "📦 INVENTAIRE AMAZON FBA\n\n" + text
         })
       }
     );
@@ -363,11 +363,11 @@ async function sendAllTelegram() {
 
     if (!response.ok || !result.ok) {
       throw new Error(
-        result.error || "Ã‰chec de l'envoi"
+        result.error || "Échec de l'envoi"
       );
     }
 
-    alert("Inventaire envoyÃ© sur Telegram !");
+    alert("Inventaire envoyé sur Telegram !");
 
   } catch (error) {
 
@@ -440,7 +440,7 @@ function render() {
     products.map((p, i) => `
       <div class="item">
         <strong>${p.ean}</strong><br>
-        QuantitÃ© : ${p.quantity}<br>
+        Quantité : ${p.quantity}<br>
         Carton : ${p.carton}<br>
         <small>${p.date}</small><br>
         <button
