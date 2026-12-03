@@ -68,6 +68,10 @@ video {
 .danger { background: #c62828; }
 .orange { background: #e58b00; }
 #result.ajout-flash { display: block; padding: 10px 12px; border-radius: 8px; animation: flash-ajout .65s ease-out; }
+.capture-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.capture-actions button { min-height: 48px; margin: 0; }
+.dernier-resultat { margin-top: 12px; padding: 12px; background: #eef6ff; border: 1px solid #cfe1f3; border-radius: 10px; overflow-wrap: anywhere; }
+.dernier-resultat img { display: block; max-width: 100%; max-height: 220px; object-fit: contain; margin-top: 8px; border-radius: 6px; }
 @keyframes flash-ajout { 0% { background: #b7f7c5; box-shadow: 0 0 0 5px #55c878; transform: scale(1.02); } 100% { background: transparent; box-shadow: 0 0 0 0 transparent; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { #result.ajout-flash { animation: none; background: #d7f5df; } }
 
@@ -158,21 +162,24 @@ h1 { text-align: center !important; white-space: nowrap !important; font-size: c
 </div>
 
 <div class="card" id="scannerCard">
-<h3>📷 Scanner un produit</h3>
+<h3>Capturer un produit</h3>
 
-<video id="video" muted playsinline></video>
+<div class="capture-actions">
+<button id="modeCodeBarres" type="button" onclick="startScanner()">Scanner un code-barres</button>
+<button id="modePhoto" type="button">Photographier le produit</button>
+</div>
+<input id="photoProduit" type="file" accept="image/*" capture="environment" hidden>
 
-<button class="full" onclick="startScanner()">
-▶ Démarrer le scanner
-</button>
+<video id="video" muted playsinline hidden></video>
 
-<button class="full danger" onclick="stopScanner()">
+<button id="arreterScan" class="full danger" onclick="stopScanner()" hidden>
 ■ Arrêter le scanner
 </button>
 
 <button id="toggleSound" class="sound-toggle" type="button" aria-pressed="true" aria-label="Couper le son"><span id="soundIcon" class="sound-icon" aria-hidden="true">&#128266;</span><span id="soundLabel">Son activé · bip test</span></button>
 <p id="status">Scanner arrêté</p>
-<p id="result"></p>
+<p id="result" role="status"></p>
+<div id="dernierResultat" class="dernier-resultat" hidden></div>
 </div>
 
 <div class="card" id="stockConnectCard">
@@ -286,20 +293,13 @@ let produitManuelSelectionne = null;
 
 
 function save() {
-  let sauvegardeOk = true;
-  const enregistrer = () => localStorage.setItem("fba_products", JSON.stringify(products));
-  try {
-    enregistrer();
-  } catch (_) {
-    // Si le quota du navigateur est plein, libérer les grandes photos prises par la caméra.
-    // Les photos Amazon du stock (imageStock) restent intactes.
-    products.forEach((p) => {
-      if (typeof p.photo === "string" && p.photo.startsWith("data:image/")) p.photo = "";
-    });
-    try { enregistrer(); } catch (_) { sauvegardeOk = false; }
-  }
   render();
-  return sauvegardeOk;
+  try {
+    localStorage.setItem("fba_products", JSON.stringify(products));
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 
@@ -371,19 +371,42 @@ function confirmerAjout() {
   sonScan();
 }
 
-function captureProductPhoto() {
-  const video = document.getElementById("video");
-  if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return "";
+async function ajouterPhotoProduit(fichier) {
+  const resultat = document.getElementById("result");
   try {
-    // Garder assez de détails pour la reconnaissance visuelle, sans alourdir l’import local.
-    const scale = Math.min(1, 520 / Math.max(video.videoWidth, video.videoHeight));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
-    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.68);
-  } catch (_) { return ""; }
+    const image = await createImageBitmap(fichier);
+    let photo;
+    try {
+      const echelle = Math.min(1, 520 / Math.max(image.width, image.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * echelle));
+      canvas.height = Math.max(1, Math.round(image.height * echelle));
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      photo = canvas.toDataURL("image/jpeg", 0.68);
+    } finally {
+      image.close();
+    }
+    products.unshift({ code_type: "PHOTO", photo, date: new Date().toLocaleString("fr-FR") });
+    const enregistree = save();
+    resultat.textContent = enregistree
+      ? "Photo ajoutée à l’historique de ce téléphone."
+      : "Photo affichée pour cette session seulement : le stockage du navigateur est plein.";
+  } catch {
+    resultat.textContent = "Impossible de lire la photo sélectionnée.";
+  }
 }
+
+const entreePhotoProduit = document.getElementById("photoProduit");
+document.getElementById("modePhoto").addEventListener("click", () => {
+  stopScanner();
+  entreePhotoProduit.click();
+});
+entreePhotoProduit.addEventListener("change", (event) => {
+  const fichier = event.target.files[0];
+  event.target.value = "";
+  if (fichier) ajouterPhotoProduit(fichier);
+});
+
 function addEAN(code, produitStock = null, quantite = 1) {
   code = String(code).trim().toUpperCase();
 
@@ -393,32 +416,33 @@ function addEAN(code, produitStock = null, quantite = 1) {
   }
 
   const isFnsku = /^X00[A-Z0-9]{7}$/.test(code);
-  const photo = produitStock ? "" : captureProductPhoto();
-  let existing = products.find(
+  const existing = products.find(
     p => (p.code || p.fnsku || p.ean) === code
   );
+  const date = new Date().toLocaleString("fr-FR");
 
   if (existing) {
     existing.quantity += quantite;
-    if (photo) existing.photo = photo;
+    existing.date = date;
     if (produitStock) Object.assign(existing, { sku: produitStock.sku, asin: produitStock.asin, titre: produitStock.titre, imageStock: produitStock.image });
+    products.splice(products.indexOf(existing), 1);
+    products.unshift(existing);
   } else {
-    products.push({
+    products.unshift({
       ean: isFnsku ? "" : code,
       fnsku: isFnsku ? code : "",
       code,
       code_type: isFnsku ? "FNSKU" : "EAN",
       ...(produitStock ? { sku: produitStock.sku, asin: produitStock.asin, titre: produitStock.titre, imageStock: produitStock.image } : {}),
       quantity: quantite,
-      date: new Date().toLocaleString("fr-FR"),
-      photo: photo || ""
+      date
     });
   }
 
-  save();
+  const enregistre = save();
 
   document.getElementById("result").textContent =
-    "✅ Produit ajouté : " + code;
+    enregistre ? "✅ Produit ajouté : " + code : "Code ajouté pour cette session seulement : " + code;
 
   confirmerAjout();
   if (navigator.vibrate) {
@@ -471,6 +495,8 @@ async function startScanner() {
     activerAudio();
     reader = new ZXing.BrowserMultiFormatReader();
     scanning = true;
+    document.getElementById("video").hidden = false;
+    document.getElementById("arreterScan").hidden = false;
 
     document.getElementById("status").textContent =
       "Recherche de la caméra...";
@@ -512,7 +538,7 @@ async function startScanner() {
       "📷 Scanner actif";
 
   } catch (error) {
-    scanning = false;
+    stopScanner();
 
     document.getElementById("status").textContent =
       "Erreur caméra : " + error.message;
@@ -526,6 +552,8 @@ function stopScanner() {
   }
 
   scanning = false;
+  document.getElementById("video").hidden = true;
+  document.getElementById("arreterScan").hidden = true;
 
   document.getElementById("status").textContent =
     "Scanner arrêté";
@@ -685,17 +713,18 @@ document.getElementById("manualQuantity")?.addEventListener("keydown", (event) =
 
 async function sendAllTelegram() {
 
-  if (!products.length) {
-    alert("Aucun produit.");
+  const lignesCodees = products.filter((p) => p.code || p.ean || p.fnsku || p.sku);
+  if (!lignesCodees.length) {
+    alert("Aucun code produit à envoyer sur Telegram.");
     return;
   }
 
-  const text = products.map(p =>
-    (p.code || p.ean || p.fnsku) +
+  const text = lignesCodees.map(p =>
+    (p.code || p.ean || p.fnsku || p.sku) +
     " | Quantité : " + p.quantity
   ).join("\n");
 
-  if (!confirm("Envoyer tout l'historique vers Telegram ?")) {
+  if (!confirm("Envoyer les codes de l’historique vers Telegram ?")) {
     return;
   }
 
@@ -736,7 +765,7 @@ function exportCSV() {
 
   let csv = "TYPE;CODE;EAN;FNSKU;QUANTITE;DATE\n";
 
-  products.forEach(p => {
+  products.filter((p) => p.code_type !== "PHOTO").forEach(p => {
     csv += [
       p.code_type || (p.fnsku ? "FNSKU" : "EAN"),
       p.code || p.ean || p.fnsku,
@@ -811,9 +840,28 @@ function renderSelectionStock() {
 
 function render() {
 
+  const dernier = products[0];
+  const apercu = document.getElementById("dernierResultat");
+  apercu.hidden = !dernier;
+  apercu.replaceChildren();
+  if (dernier) {
+    const titre = document.createElement("strong");
+    const code = dernier.code || dernier.fnsku || dernier.ean || dernier.sku;
+    titre.textContent = dernier.code_type === "PHOTO" ? "Dernier résultat : photo du produit"
+      : `Dernier résultat : ${code || dernier.titre || "produit"}`;
+    apercu.append(titre);
+    if (dernier.code_type === "PHOTO" && /^data:image\/jpeg;base64,/.test(dernier.photo || "")) {
+      const photo = document.createElement("img");
+      photo.src = dernier.photo;
+      photo.alt = "Dernière photo du produit";
+      apercu.append(photo);
+    }
+  }
+
   const total = products.reduce((sum, p) => sum + (Number(p.quantity) || 0), 0);
 
-  const unique = products.length;
+  const unique = products.filter((p) => p.code_type !== "PHOTO").length;
+  const photos = products.length - unique;
 
 
   document.getElementById("total").textContent =
@@ -824,7 +872,7 @@ function render() {
 
 
   const compteurHistorique = document.getElementById("historySummary");
-  if (compteurHistorique) compteurHistorique.textContent = `${unique} produit(s) · ${total} unité(s)`;
+  if (compteurHistorique) compteurHistorique.textContent = `${unique} produit(s) · ${total} unité(s)${photos ? ` · ${photos} photo(s)` : ""}`;
 
   document.getElementById("history").innerHTML =
     products.map((p, i) => {
@@ -834,6 +882,13 @@ function render() {
       const photo = dataImage || webImage
         ? `<img class="history-photo" src="${echapperHTML(sourcePhoto)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`
         : "";
+      if (p.code_type === "PHOTO") return `
+        <div class="item">
+          ${photo}
+          <strong>Photo du produit</strong><br>
+          <small>${echapperHTML(p.date)}</small><br>
+          <button type="button" class="danger" onclick="removeProduct(${i})">Supprimer la photo</button>
+        </div>`;
       return `
         <div class="item">
           ${photo}
@@ -1027,7 +1082,7 @@ document.getElementById("sendStockSelection")?.addEventListener("click", () => {
   if (params.get("exportFba") !== "1" || !window.opener || !origineFbaAutorisee(targetOrigin)) return;
   window.opener.postMessage({
     type: "firstscanner-fba-export",
-    produits: products.map((p) => ({ ean: p.ean || "", fnsku: p.fnsku || "", code: p.code || "", code_type: p.code_type || "", quantity: p.quantity, sku: p.sku || "", titre: p.titre || "", date: p.date || "", photo: p.photo || p.imageStock || "" }))
+    produits: products.filter((p) => p.code_type !== "PHOTO").map((p) => ({ ean: p.ean || "", fnsku: p.fnsku || "", code: p.code || "", code_type: p.code_type || "", quantity: p.quantity, sku: p.sku || "", titre: p.titre || "", date: p.date || "", photo: p.photo || p.imageStock || "" }))
   }, targetOrigin);
   setTimeout(() => window.close(), 250);
 })();
