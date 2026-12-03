@@ -591,18 +591,18 @@ function renderStock() {
     ligne.append(infos);
     const bouton = document.createElement("button");
     bouton.type = "button";
-    bouton.textContent = code ? "Ajouter" : "Sans code";
-    bouton.disabled = !code;
+    bouton.textContent = "Ajouter";
     bouton.onclick = () => {
-      if (addEAN(code, p)) {
-        const selectionExistante = selectionsStock.find((s) => s.code === code);
-        if (selectionExistante) selectionExistante.quantity++;
-        else selectionsStock.push({ code, ean: p.ean || "", fnsku: p.fnsku || "", sku: p.sku || "", code_type: p.fnsku ? "FNSKU" : "EAN", quantity: 1 });
-        const envoyer = document.getElementById("sendStockSelection");
-        envoyer.hidden = false;
-        envoyer.textContent = `Envoyer ${selectionsStock.length} produit(s) sélectionné(s) à FBA`;
-        document.getElementById("result").textContent = `✅ Ajouté depuis le stock : ${p.titre || p.sku}`;
-      }
+      if (code && validCode(code) && !addEAN(code, p)) return;
+      const cle = String(p.sku || code);
+      const selectionExistante = selectionsStock.find((s) => String(s.sku || s.code) === cle);
+      if (selectionExistante) selectionExistante.quantity++;
+      else selectionsStock.push({ code: code && validCode(code) ? code : "", ean: p.ean || "", fnsku: p.fnsku || "",
+        sku: p.sku || "", code_type: p.fnsku ? "FNSKU" : (p.ean ? "EAN" : "SKU"), quantity: 1 });
+      const envoyer = document.getElementById("sendStockSelection");
+      envoyer.hidden = false;
+      envoyer.textContent = `Envoyer ${selectionsStock.length} produit(s) sélectionné(s) à FBA`;
+      document.getElementById("result").textContent = `✅ Ajouté depuis le stock : ${p.titre || p.sku}`;
     };
     ligne.append(bouton);
     zone.append(ligne);
