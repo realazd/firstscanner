@@ -224,12 +224,22 @@ let selectionsStock = [];
 
 
 function save() {
-  localStorage.setItem(
-    "fba_products",
-    JSON.stringify(products)
-  );
+  let sauvegardeOk = true;
+  const enregistrer = () => localStorage.setItem("fba_products", JSON.stringify(products));
+  try {
+    enregistrer();
+  } catch (_) {
+    // Si le quota du navigateur est plein, libérer les grandes photos prises par la caméra.
+    // Les photos Amazon du stock (imageStock) restent intactes.
+    products.forEach((p) => {
+      if (typeof p.photo === "string" && p.photo.startsWith("data:image/")) p.photo = "";
+    });
+    try { enregistrer(); } catch (_) { sauvegardeOk = false; }
+  }
   render();
+  return sauvegardeOk;
 }
+
 
 function validEAN(code) {
   return /^\d{8}$|^\d{12,14}$/.test(code);
@@ -364,27 +374,34 @@ function ajouterProduitStockHistorique(produit, quantite) {
   if (!existant && code) {
     existant = products.find((p) => String(p.code || p.fnsku || p.ean || "").trim().toUpperCase() === code);
   }
+  const date = new Date().toLocaleString("fr-FR");
   if (existant) {
-    existant.quantity = Number(existant.quantity || 0) + quantite;
+    existant.quantity = (Number(existant.quantity) || 0) + quantite;
     existant.sku = sku || existant.sku || "";
     existant.titre = produit.titre || existant.titre || "";
+    existant.date = date;
     if (!existant.imageStock && produit.image) existant.imageStock = produit.image;
     if (fnsku) { existant.fnsku = fnsku; existant.code = fnsku; existant.code_type = "FNSKU"; }
     else if (ean) { existant.ean = ean; existant.code = ean; existant.code_type = "EAN"; }
+    products.splice(products.indexOf(existant), 1);
+    products.unshift(existant);
   } else {
-    products.push({
+    products.unshift({
       ean, fnsku, code, code_type: fnsku ? "FNSKU" : (ean ? "EAN" : "SKU"),
       sku, titre: produit.titre || "", quantity: quantite,
-      date: new Date().toLocaleString("fr-FR"), photo: "", imageStock: produit.image || ""
+      date, photo: "", imageStock: produit.image || ""
     });
   }
   save();
+  const historique = document.querySelector(".history-panel");
+  if (historique) historique.open = true;
   document.getElementById("result").textContent =
     "✅ " + quantite + " unité(s) ajoutée(s) : " + (produit.titre || sku || code || "Produit du stock");
   confirmerAjout();
   if (navigator.vibrate) navigator.vibrate(150);
 }
 
+async function startScanner() {
 async function startScanner() {
   if (scanning) return;
 
@@ -558,10 +575,7 @@ function echapperHTML(valeur) {
 
 function render() {
 
-  const total = products.reduce(
-    (sum, p) => sum + p.quantity,
-    0
-  );
+  const total = products.reduce((sum, p) => sum + (Number(p.quantity) || 0), 0);
 
   const unique = products.length;
 
