@@ -216,16 +216,45 @@ function validCode(code) {
   return validEAN(code) || /^X00[A-Z0-9]{7}$/i.test(code);
 }
 
+let audioContext = null;
+
+function activerAudio() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return;
+  try {
+    audioContext ||= new AudioContextClass();
+    if (audioContext.state === "suspended") audioContext.resume();
+  } catch (_) {}
+}
+
+function sonScan() {
+  if (!audioContext || audioContext.state !== "running") return;
+  try {
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = 880;
+    gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.16, audioContext.currentTime + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.11);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + 0.12);
+  } catch (_) {}
+}
+
 function captureProductPhoto() {
   const video = document.getElementById("video");
   if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return "";
   try {
-    const scale = 220 / Math.max(video.videoWidth, video.videoHeight);
+    // Garder assez de détails pour la reconnaissance visuelle, sans alourdir l’import local.
+    const scale = Math.min(1, 520 / Math.max(video.videoWidth, video.videoHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
     canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
     canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.45);
+    return canvas.toDataURL("image/jpeg", 0.68);
   } catch (_) { return ""; }
 }
 function addEAN(code) {
@@ -233,7 +262,7 @@ function addEAN(code) {
 
   if (!validCode(code)) {
     alert("Code invalide : entre un EAN ou un FNSKU (X00…).");
-    return;
+    return false;
   }
 
   const isFnsku = /^X00[A-Z0-9]{7}$/.test(code);
@@ -266,12 +295,14 @@ function addEAN(code) {
   if (navigator.vibrate) {
     navigator.vibrate(150);
   }
+  return true;
 }
 
 async function startScanner() {
   if (scanning) return;
 
   try {
+    activerAudio();
     reader = new ZXing.BrowserMultiFormatReader();
     scanning = true;
 
@@ -292,11 +323,24 @@ async function startScanner() {
           ) {
             lastScan = code;
             lastScanTime = now;
-            addEAN(code);
+            if (addEAN(code)) sonScan();
           }
         }
       }
     );
+
+    // Activer autofocus et exposition continus si le téléphone les prend en charge.
+    const video = document.getElementById("video");
+    const track = video.srcObject?.getVideoTracks?.()[0];
+    if (track?.applyConstraints) {
+      const capabilities = track.getCapabilities?.() || {};
+      const advanced = {};
+      if (capabilities.focusMode?.includes("continuous")) advanced.focusMode = "continuous";
+      if (capabilities.exposureMode?.includes("continuous")) advanced.exposureMode = "continuous";
+      const cameraSettings = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+      if (Object.keys(advanced).length) cameraSettings.advanced = [advanced];
+      try { await track.applyConstraints(cameraSettings); } catch (_) {}
+    }
 
     document.getElementById("status").textContent =
       "📷 Scanner actif";
