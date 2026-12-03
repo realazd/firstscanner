@@ -64,6 +64,9 @@ video {
 .success { background: #168447; }
 .danger { background: #c62828; }
 .orange { background: #e58b00; }
+#result.ajout-flash { display: block; padding: 10px 12px; border-radius: 8px; animation: flash-ajout .65s ease-out; }
+@keyframes flash-ajout { 0% { background: #b7f7c5; box-shadow: 0 0 0 5px #55c878; transform: scale(1.02); } 100% { background: transparent; box-shadow: 0 0 0 0 transparent; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { #result.ajout-flash { animation: none; background: #d7f5df; } }
 
 .stats {
   display: flex;
@@ -244,7 +247,9 @@ function activerAudio() {
 }
 
 function sonScan() {
-  if (!audioContext || audioContext.state !== "running") return;
+  if (!audioContext) activerAudio();
+  if (!audioContext) return;
+  if (audioContext.state === "suspended") audioContext.resume();
   try {
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
@@ -258,6 +263,14 @@ function sonScan() {
     oscillator.start();
     oscillator.stop(audioContext.currentTime + 0.12);
   } catch (_) {}
+}
+
+function confirmerAjout() {
+  const resultat = document.getElementById("result");
+  resultat.classList.remove("ajout-flash");
+  void resultat.offsetWidth;
+  resultat.classList.add("ajout-flash");
+  sonScan();
 }
 
 function captureProductPhoto() {
@@ -309,6 +322,7 @@ function addEAN(code, produitStock = null, quantite = 1) {
   document.getElementById("result").textContent =
     "✅ Produit ajouté : " + code;
 
+  confirmerAjout();
   if (navigator.vibrate) {
     navigator.vibrate(150);
   }
@@ -340,7 +354,7 @@ async function startScanner() {
           ) {
             lastScan = code;
             lastScanTime = now;
-            if (addEAN(code)) sonScan();
+            addEAN(code);
           }
         }
       }
@@ -595,6 +609,7 @@ function renderStock() {
       const unites = selectionsStock.reduce((total, produit) => total + produit.quantity, 0);
       envoyer.textContent = `Envoyer ${unites} unité(s) sélectionnée(s) à FBA`;
       document.getElementById("result").textContent = `✅ ${nombre} unité(s) ajoutée(s) : ${p.titre || p.sku}`;
+      if (!(code && validCode(code))) confirmerAjout();
     };
     actions.append(quantite, bouton);
     ligne.append(actions);
