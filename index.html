@@ -385,7 +385,7 @@ function confirmerAjout() {
   sonScan();
 }
 
-async function ajouterPhotoProduit(fichier) {
+async function ajouterPhotoProduit(fichier, produit = null) {
   const resultat = document.getElementById("result");
   try {
     const image = await createImageBitmap(fichier);
@@ -400,7 +400,14 @@ async function ajouterPhotoProduit(fichier) {
     } finally {
       image.close();
     }
-    products.unshift({ code_type: "PHOTO", photo, date: new Date().toLocaleString("fr-FR") });
+    if (produit && products.includes(produit)) {
+      produit.photo = photo;
+      produit.date = new Date().toLocaleString("fr-FR");
+      products.splice(products.indexOf(produit), 1);
+      products.unshift(produit);
+    } else {
+      products.unshift({ code_type: "PHOTO", photo, date: new Date().toLocaleString("fr-FR") });
+    }
     const enregistree = afficherCaptureRecente();
     resultat.textContent = enregistree
       ? "Photo ajoutée à l’historique de ce téléphone."
@@ -411,14 +418,18 @@ async function ajouterPhotoProduit(fichier) {
 }
 
 const entreePhotoProduit = document.getElementById("photoProduit");
-document.getElementById("modePhoto").addEventListener("click", () => {
+let produitPourPhoto = null;
+function ouvrirPhotoProduit(produit = null) {
+  produitPourPhoto = produit;
   stopScanner();
   entreePhotoProduit.click();
-});
+}
+document.getElementById("modePhoto").addEventListener("click", () => ouvrirPhotoProduit());
 entreePhotoProduit.addEventListener("change", (event) => {
   const fichier = event.target.files[0];
   event.target.value = "";
-  if (fichier) ajouterPhotoProduit(fichier);
+  if (fichier) ajouterPhotoProduit(fichier, produitPourPhoto);
+  produitPourPhoto = null;
 });
 
 function addEAN(code, produitStock = null, quantite = 1) {
@@ -723,6 +734,36 @@ document.getElementById("manualQuantity")?.addEventListener("keydown", (event) =
 });
 
 
+function transmettrePhotosTelegram(photos) {
+  const origineParente = new URLSearchParams(location.search).get("targetOrigin") || "";
+  const parentFba = origineFbaAutorisee(origineParente) && window.opener && !window.opener.closed;
+  const origine = parentFba ? origineParente : "https://azadine.tailda66d0.ts.net";
+  const pont = parentFba ? window.opener : window.open(origine + "/#photosTelegram", "fba_photos_telegram");
+  if (!pont) return Promise.reject(new Error("Autorise les fenêtres pop-up pour transférer les photos à FBA."));
+  const demande = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    function terminer(erreur, reference) {
+      clearTimeout(delai);
+      window.removeEventListener("message", recevoir);
+      if (!parentFba) pont.close();
+      if (erreur) reject(new Error(erreur));
+      else resolve(reference);
+    }
+    function envoyer() {
+      pont.postMessage({ type: "firstscanner-telegram-photos", demande, photos }, origine);
+    }
+    function recevoir(event) {
+      if (event.origin !== origine || event.source !== pont) return;
+      if (event.data?.type === "fba-telegram-photos-pret" && !parentFba) envoyer();
+      if (event.data?.type !== "fba-telegram-photos" || event.data.demande !== demande) return;
+      terminer(event.data.erreur || (event.data.reference ? "" : "Référence des photos introuvable."), event.data.reference);
+    }
+    const delai = setTimeout(() => terminer("FBA ne répond pas. Vérifie que le PC est allumé et Tailscale connecté."), 45000);
+    window.addEventListener("message", recevoir);
+    if (parentFba) envoyer();
+  });
+}
+
 async function sendAllTelegram() {
 
   const lignesCodees = products.filter((p) => p.code || p.ean || p.fnsku || p.sku);
@@ -736,12 +777,16 @@ async function sendAllTelegram() {
     " | Quantité : " + p.quantity
   ).join("\n");
 
-  if (!confirm("Envoyer les codes de l’historique vers Telegram ?")) {
+  const photos = Object.fromEntries(lignesCodees.filter((p) => /^data:image\/(?:jpeg|png);base64,/.test(p.photo || ""))
+    .map((p) => [p.code || p.ean || p.fnsku || p.sku, p.photo]));
+  const nombrePhotos = Object.keys(photos).length;
+  if (!confirm(nombrePhotos ? `Envoyer l’inventaire et sa référence pour ${nombrePhotos} photo(s) vers Telegram ?`
+    : "Envoyer les codes de l’historique vers Telegram ?")) {
     return;
   }
 
   try {
-
+    const reference = nombrePhotos ? await transmettrePhotosTelegram(photos) : "";
     const response = await fetch(
       TELEGRAM_WORKER_URL,
       {
@@ -751,7 +796,7 @@ async function sendAllTelegram() {
         },
         body: JSON.stringify({
           text:
-            "📦 INVENTAIRE AMAZON FBA\n\n" + text
+            "📦 INVENTAIRE AMAZON FBA\n\n" + text + (reference ? "\n\nPhotos FBA : " + reference : "")
         })
       }
     );
@@ -862,11 +907,18 @@ function render() {
     titre.textContent = dernier.code_type === "PHOTO" ? "Dernier résultat : photo du produit"
       : `Dernier résultat : ${code || dernier.titre || "produit"}`;
     apercu.append(titre);
-    if (dernier.code_type === "PHOTO" && /^data:image\/jpeg;base64,/.test(dernier.photo || "")) {
+    if (/^data:image\/(?:jpeg|png);base64,/.test(dernier.photo || "")) {
       const photo = document.createElement("img");
       photo.src = dernier.photo;
       photo.alt = "Dernière photo du produit";
       apercu.append(photo);
+    }
+    if (code) {
+      const boutonPhoto = document.createElement("button");
+      boutonPhoto.type = "button";
+      boutonPhoto.textContent = dernier.photo ? "Remplacer la photo de ce produit" : "Ajouter une photo à ce produit";
+      boutonPhoto.onclick = () => ouvrirPhotoProduit(dernier);
+      apercu.append(boutonPhoto);
     }
   }
 
