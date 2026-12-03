@@ -107,7 +107,7 @@ h1 { text-align: center !important; white-space: nowrap !important; font-size: c
 
 <div class="stat">
 <strong id="unique">0</strong>
-<small>EAN uniques</small>
+<small>Codes uniques (EAN / FNSKU)</small>
 </div>
 
 <div class="stat">
@@ -140,8 +140,8 @@ h1 { text-align: center !important; white-space: nowrap !important; font-size: c
 <input
 id="eanInput"
 type="text"
-inputmode="numeric"
-placeholder="Entrer le code EAN"
+inputmode="text"
+placeholder="Entrer un EAN ou FNSKU (ex. X001234567)"
 >
 
 <button class="full success" onclick="addManual()">
@@ -212,6 +212,10 @@ function validEAN(code) {
   return /^\d{8}$|^\d{12,14}$/.test(code);
 }
 
+function validCode(code) {
+  return validEAN(code) || /^X00[A-Z0-9]{7}$/i.test(code);
+}
+
 function captureProductPhoto() {
   const video = document.getElementById("video");
   if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return "";
@@ -225,16 +229,17 @@ function captureProductPhoto() {
   } catch (_) { return ""; }
 }
 function addEAN(code) {
-  code = String(code).trim();
+  code = String(code).trim().toUpperCase();
 
-  if (!validEAN(code)) {
-    alert("Code invalide : vérifie le code-barres.");
+  if (!validCode(code)) {
+    alert("Code invalide : entre un EAN ou un FNSKU (X00…).");
     return;
   }
 
+  const isFnsku = /^X00[A-Z0-9]{7}$/.test(code);
   const photo = captureProductPhoto();
   let existing = products.find(
-    p => p.ean === code && p.carton === (carton || "Sans carton")
+    p => (p.code || p.fnsku || p.ean) === code && p.carton === (carton || "Sans carton")
   );
 
   if (existing) {
@@ -242,7 +247,10 @@ function addEAN(code) {
     if (photo) existing.photo = photo;
   } else {
     products.push({
-      ean: code,
+      ean: isFnsku ? "" : code,
+      fnsku: isFnsku ? code : "",
+      code,
+      code_type: isFnsku ? "FNSKU" : "EAN",
       quantity: 1,
       carton: carton || "Sans carton",
       date: new Date().toLocaleString("fr-FR"),
@@ -350,7 +358,7 @@ async function sendAllTelegram() {
   }
 
   const text = products.map(p =>
-    p.ean +
+    (p.code || p.ean || p.fnsku) +
     " | Quantité : " + p.quantity +
     " | Carton : " + p.carton
   ).join("\n");
@@ -394,11 +402,14 @@ async function sendAllTelegram() {
 
 function exportCSV() {
 
-  let csv = "EAN;QUANTITE;CARTON;DATE\n";
+  let csv = "TYPE;CODE;EAN;FNSKU;QUANTITE;CARTON;DATE\n";
 
   products.forEach(p => {
     csv += [
-      p.ean,
+      p.code_type || (p.fnsku ? "FNSKU" : "EAN"),
+      p.code || p.ean || p.fnsku,
+      p.ean || "",
+      p.fnsku || "",
       p.quantity,
       p.carton,
       p.date
@@ -414,7 +425,7 @@ function exportCSV() {
   const a = document.createElement("a");
 
   a.href = url;
-  a.download = "ean.csv";
+  a.download = "codes-scan.csv";
   a.click();
 
   URL.revokeObjectURL(url);
@@ -455,7 +466,7 @@ function render() {
   document.getElementById("history").innerHTML =
     products.map((p, i) => `
       <div class="item">
-        <strong>${p.ean}</strong><br>
+        <strong>${p.code || p.ean || p.fnsku}</strong> <small>${p.code_type || (p.fnsku ? "FNSKU" : "EAN")}</small><br>
         Quantité : ${p.quantity}<br>
         Carton : ${p.carton}<br>
         <small>${p.date}</small><br>
@@ -482,7 +493,7 @@ function removeProduct(index) {
   if (params.get("exportFba") !== "1" || !window.opener || !origineLocaleAutorisee) return;
   window.opener.postMessage({
     type: "firstscanner-fba-export",
-    produits: products.map(({ ean, quantity, carton, date, photo }) => ({ ean, quantity, carton, date, photo }))
+    produits: products.map(({ ean, fnsku, code, code_type, quantity, carton, date, photo }) => ({ ean, fnsku, code, code_type, quantity, carton, date, photo }))
   }, targetOrigin);
   setTimeout(() => window.close(), 250);
 })();
