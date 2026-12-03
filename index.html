@@ -88,15 +88,15 @@ video {
 .history-title { font-size: 13px; margin: 3px 0; overflow-wrap: anywhere; }
 
 .stock-list { max-height: 420px; overflow-y: auto; }
-.stock-row { display: grid; grid-template-columns: 164px minmax(0, 1fr) 118px; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid #eee; }
-.stock-row img { width: 156px; height: 156px; object-fit: contain; border-radius: 6px; background: #f7f7f7; }
+.stock-row { display: grid; grid-template-columns: 188px minmax(0, 1fr) 118px; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid #eee; }
+.stock-row img { width: 180px; height: 180px; object-fit: contain; border-radius: 6px; background: #f7f7f7; }
 .stock-actions { display: grid; grid-template-columns: 1fr; gap: 4px; }
 .stock-actions input { margin: 0; padding: 8px; text-align: center; }
 .stock-actions button { padding: 9px 8px; white-space: nowrap; }
 .stock-info { min-width: 0; overflow-wrap: anywhere; }
 .stock-info strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.3; }
 .stock-info small { display: block; margin-top: 4px; font-size: 11px; }
-@media(max-width:420px) { .stock-row { grid-template-columns: 82px minmax(0, 1fr) 80px; gap: 7px; } .stock-row img { width: 78px; height: 88px; } }
+@media(max-width:420px) { .stock-row { grid-template-columns: 124px minmax(0, 1fr) 80px; gap: 7px; } .stock-row img { width: 120px; height: 132px; } }
 
 small { color: #666; }
 </style>
@@ -126,10 +126,6 @@ h1 { text-align: center !important; white-space: nowrap !important; font-size: c
 <small>Codes uniques (EAN / FNSKU)</small>
 </div>
 
-<div class="stat">
-<strong id="cartons">0</strong>
-<small>Cartons</small>
-</div>
 </div>
 </div>
 
@@ -179,20 +175,6 @@ Ajouter le produit
 </button>
 </div>
 
-<div class="card">
-<h3>📦 Gestion des cartons</h3>
-
-<input
-id="cartonInput"
-placeholder="Nom du carton (ex : CARTON 1)"
->
-
-<button class="full orange" onclick="newCarton()">
-Créer / sélectionner un carton
-</button>
-
-<p>Carton actif : <strong id="activeCarton">Aucun</strong></p>
-</div>
 
 <div class="card">
 <h3>📋 Historique des scans</h3>
@@ -233,7 +215,6 @@ let products = JSON.parse(
 let produitsStock = [];
 let selectionsStock = [];
 
-let carton = localStorage.getItem("fba_carton") || "";
 
 function save() {
   localStorage.setItem(
@@ -303,7 +284,7 @@ function addEAN(code, produitStock = null, quantite = 1) {
   const isFnsku = /^X00[A-Z0-9]{7}$/.test(code);
   const photo = produitStock ? "" : captureProductPhoto();
   let existing = products.find(
-    p => (p.code || p.fnsku || p.ean) === code && p.carton === (carton || "Sans carton")
+    p => (p.code || p.fnsku || p.ean) === code
   );
 
   if (existing) {
@@ -318,7 +299,6 @@ function addEAN(code, produitStock = null, quantite = 1) {
       code_type: isFnsku ? "FNSKU" : "EAN",
       ...(produitStock ? { sku: produitStock.sku, titre: produitStock.titre, imageStock: produitStock.image } : {}),
       quantity: quantite,
-      carton: carton || "Sans carton",
       date: new Date().toLocaleString("fr-FR"),
       photo: photo || ""
     });
@@ -412,24 +392,6 @@ function addManual() {
   input.value = "";
 }
 
-function newCarton() {
-  const value = document.getElementById(
-    "cartonInput"
-  ).value.trim();
-
-  if (!value) {
-    alert("Entre un nom de carton.");
-    return;
-  }
-
-  carton = value;
-
-  localStorage.setItem("fba_carton", carton);
-
-  
-document.getElementById("activeCarton").textContent =
-    carton;
-}
 
 async function sendAllTelegram() {
 
@@ -440,8 +402,7 @@ async function sendAllTelegram() {
 
   const text = products.map(p =>
     (p.code || p.ean || p.fnsku) +
-    " | Quantité : " + p.quantity +
-    " | Carton : " + p.carton
+    " | Quantité : " + p.quantity
   ).join("\n");
 
   if (!confirm("Envoyer tout l'historique vers Telegram ?")) {
@@ -483,7 +444,7 @@ async function sendAllTelegram() {
 
 function exportCSV() {
 
-  let csv = "TYPE;CODE;EAN;FNSKU;QUANTITE;CARTON;DATE\n";
+  let csv = "TYPE;CODE;EAN;FNSKU;QUANTITE;DATE\n";
 
   products.forEach(p => {
     csv += [
@@ -492,7 +453,6 @@ function exportCSV() {
       p.ean || "",
       p.fnsku || "",
       p.quantity,
-      p.carton,
       p.date
     ].join(";") + "\n";
   });
@@ -535,9 +495,6 @@ function render() {
 
   const unique = products.length;
 
-  const cartons = new Set(
-    products.map(p => p.carton)
-  ).size;
 
   document.getElementById("total").textContent =
     total;
@@ -545,8 +502,6 @@ function render() {
   document.getElementById("unique").textContent =
     unique;
 
-  document.getElementById("cartons").textContent =
-    cartons;
 
   const compteurHistorique = document.getElementById("historySummary");
   if (compteurHistorique) compteurHistorique.textContent = `${unique} produit(s) · ${total} unité(s)`;
@@ -565,7 +520,6 @@ function render() {
           <strong>${echapperHTML(p.code || p.ean || p.fnsku)}</strong> <small>${echapperHTML(p.code_type || (p.fnsku ? "FNSKU" : "EAN"))}</small><br>
           ${p.titre ? `<div class="history-title">${echapperHTML(p.titre)}</div>` : ""}
           Quantité : ${echapperHTML(p.quantity)}<br>
-          Carton : ${echapperHTML(p.carton)}<br>
           <small>${echapperHTML(p.date)}</small><br>
           <button onclick="removeProduct(${i})" class="danger">Supprimer</button>
         </div>
@@ -701,12 +655,10 @@ document.getElementById("sendStockSelection")?.addEventListener("click", () => {
   if (params.get("exportFba") !== "1" || !window.opener || !origineLocaleAutorisee) return;
   window.opener.postMessage({
     type: "firstscanner-fba-export",
-    produits: products.map(({ ean, fnsku, code, code_type, quantity, carton, date, photo }) => ({ ean, fnsku, code, code_type, quantity, carton, date, photo }))
+    produits: products.map(({ ean, fnsku, code, code_type, quantity, date, photo }) => ({ ean, fnsku, code, code_type, quantity, date, photo }))
   }, targetOrigin);
   setTimeout(() => window.close(), 250);
 })();
-document.getElementById("activeCarton").textContent =
-  carton || "Aucun";
 
 render();
 
@@ -714,5 +666,4 @@ render();
 
 </body>
 </html>
-
 
