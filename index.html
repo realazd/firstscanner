@@ -3,54 +3,82 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>📦 FirstScanner – Propulsé par Nyuze 📲🚀</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#142d40">
+<title>FirstScanner – Nyuze</title>
 
 <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 
 <style>
+:root {
+  --bleu: #142d40;
+  --accent: #ffb84e;
+  --fond: #edf3f7;
+  --bord: #bbcdda;
+  --contour: #8dabbf;
+  --arrondi: 16px;
+  --ombre: 0 6px 18px #142d400d;
+}
 * { box-sizing: border-box; }
 
 body {
-  font-family: Arial, sans-serif;
-  background: #f1f3f5;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: var(--fond);
+  color: #162c3b;
   margin: 0;
   padding: 15px 15px calc(88px + env(safe-area-inset-bottom));
 }
 
 .container {
-  max-width: 600px;
+  max-width: 700px;
   margin: auto;
 }
 
-h1 { text-align: center; }
+.entete-scanner {
+  background: linear-gradient(125deg,#142d40,#214d66);
+  border: 1px solid #142d40;
+  border-bottom: 3px solid var(--accent);
+  border-radius: var(--arrondi);
+  box-shadow: var(--ombre);
+  color: white;
+  text-align: center;
+  padding: clamp(18px, 5vw, 28px) 12px;
+  margin-bottom: 12px;
+}
+.entete-scanner h1 { font-size: clamp(24px, 6vw, 34px); line-height: 1.1; margin: 0; }
+.entete-scanner p { color: #d3e4ef; font-size: 13px; margin: 6px 0 0; }
 
 .card {
   background: white;
-  padding: 15px;
-  border-radius: 12px;
-  margin-bottom: 15px;
+  padding: 14px;
+  border: 1px solid var(--contour);
+  border-radius: var(--arrondi);
+  margin-bottom: 12px;
+  box-shadow: var(--ombre);
 }
+.card h3 { margin: 0 0 10px; font-size: 17px; }
+#scannerCard { border-top: 3px solid #397598; }
 
 button {
-  border: none;
-  padding: 13px;
-  border-radius: 8px;
+  border: 1px solid #0002;
+  padding: 11px;
+  border-radius: 10px;
   color: white;
-  background: #1677d2;
-  font-size: 15px;
+  background: #16598c;
+  font: 600 15px "Segoe UI", system-ui, sans-serif;
   cursor: pointer;
   margin: 4px 0;
 }
 
 button:disabled { opacity: .5; }
+:where(button, a, input, summary):focus-visible { outline: 3px solid #1675ad; outline-offset: 3px; }
 
 input {
   width: 100%;
   padding: 13px;
   margin: 7px 0;
-  border: 1px solid #ccc;
-  border-radius: 8px;
+  border: 1px solid var(--bord);
+  border-radius: 10px;
   font-size: 16px;
 }
 
@@ -70,6 +98,7 @@ video {
 #result.ajout-flash { display: block; padding: 10px 12px; border-radius: 8px; animation: flash-ajout .65s ease-out; }
 .capture-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .capture-actions button { min-height: 48px; margin: 0; }
+.capture-actions #modePhoto { color: #183d58; background: #e9f2f9; border-color: #99b5cb; }
 .dernier-resultat { margin-top: 12px; padding: 12px; background: #eef6ff; border: 1px solid #cfe1f3; border-radius: 10px; overflow-wrap: anywhere; }
 .dernier-resultat img { display: block; max-width: 100%; max-height: 220px; object-fit: contain; margin-top: 8px; border-radius: 6px; }
 @keyframes flash-ajout { 0% { background: #b7f7c5; box-shadow: 0 0 0 5px #55c878; transform: scale(1.02); } 100% { background: transparent; box-shadow: 0 0 0 0 transparent; transform: scale(1); } }
@@ -77,9 +106,10 @@ video {
 
 .stats {
   display: flex;
-  justify-content: space-around;
+  gap: 8px;
   text-align: center;
 }
+.stat { flex: 1; background: #f1f7fb; border: 1px solid var(--bord); border-radius: 10px; padding: 7px; }
 
 .stat strong {
   display: block;
@@ -87,11 +117,16 @@ video {
 }
 
 .item {
-  border-bottom: 1px solid #ddd;
-  padding: 10px 0;
+  border: 1px solid var(--bord);
+  border-radius: 12px;
+  background: #f7fafc;
+  margin-block: 8px;
+  padding: 10px;
   overflow-wrap: anywhere;
   min-height: 76px;
+  display: flow-root;
 }
+.item:first-child { border-color:#397598; box-shadow:inset 3px 0 #397598; }
 .history-panel summary { cursor: pointer; font-weight: 700; }
 .history-panel summary span { color: #666; font-size: 13px; font-weight: 400; margin-left: 6px; }
 .history-photo { width: 100px; height: 100px; object-fit: contain; float: left; margin: 0 10px 6px 0; border-radius: 6px; background: #f7f7f7; }
@@ -100,7 +135,8 @@ video {
 .history-quantity button { padding: 5px 11px; margin: 0; min-width: 36px; }
 .history-quantity strong { min-width: 24px; text-align: center; }
 
-.stock-row { display: grid; grid-template-columns: 88px minmax(0, 1fr) 110px; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid #eee; }
+.stock-row { display: grid; grid-template-columns: 88px minmax(0, 1fr) 110px; gap: 12px; align-items: center; padding: 10px;
+             border: 1px solid var(--bord); border-radius: 12px; margin-block: 7px; background: #f7fafc; }
 .stock-row img { width: 100%; height: 88px; object-fit: contain; border-radius: 6px; background: #f7f7f7; }
 .stock-actions { display: grid; grid-template-columns: 1fr; gap: 4px; }
 .stock-actions input { margin: 0; padding: 8px; text-align: center; }
@@ -116,33 +152,41 @@ video {
 .manual-suggestion img, .manual-product-choice img { width: 52px; height: 52px; flex: 0 0 52px; object-fit: contain; border-radius: 5px; background: #f7f7f7; }
 .manual-product-choice { display: flex; align-items: center; gap: 10px; padding: 9px; margin: 6px 0; border: 1px solid #a6d8b5; border-radius: 8px; background: #f1fff5; font-size: 14px; }
 #manualQuantityLabel:not([hidden]) { display: block; margin-top: 8px; font-weight: 600; }
-.navigation { position: fixed; inset: auto 0 0; z-index: 3; background: #fff; border-top: 1px solid #d5dce3; padding: 7px 12px calc(7px + env(safe-area-inset-bottom)); }
-.navigation div { max-width: 600px; margin: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.navigation button { margin: 0; padding: 8px 4px; min-height: 44px; background: #eaf3fb; color: #164b74; font-weight: 700; }
+.navigation { position: fixed; inset: auto 0 0; z-index: 3; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); pointer-events: none; }
+.navigation div { max-width: 700px; margin: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px;
+                  padding: 5px; background: #fff; border: 1px solid var(--contour); border-radius: 14px;
+                  box-shadow: 0 5px 22px #142d4030; pointer-events: auto; }
+.navigation button { margin: 0; padding: 7px 3px; min-height: 44px; background: #eaf3fb; color: #164b74;
+                     font-size: clamp(11px, 3.2vw, 14px); font-weight: 700; overflow-wrap: anywhere; }
 .navigation #navigationSelection { background: #16598c; color: #fff; }
 #stockCard label { font-weight: 600; }
 #stockCard .recherche-stock { position: sticky; top: 0; background: #fff; z-index: 1; padding-block: 8px 2px; }
-#stockSelection, #historyActions { width: min(94vw, 520px); max-height: 85dvh; border: 0; border-radius: 12px; padding: 16px; }
+#stockSelection, #historyActions { width: min(94vw, 520px); max-height: 85dvh; border: 1px solid var(--contour);
+                                   border-top: 4px solid var(--accent); border-radius: var(--arrondi); padding: 16px; box-shadow: var(--ombre); }
 #stockSelection::backdrop, #historyActions::backdrop { background: #16243480; }
 #stockSelection header, #historyActions header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 #stockSelection h2, #historyActions h2 { margin: 0; font-size: 20px; }
 #stockSelectionItems { padding-left: 20px; overflow-wrap: anywhere; }
 #stockSelectionItems li { padding: 8px 0; }
-@media(max-width:420px) { .stock-row { grid-template-columns: 62px minmax(0, 1fr) 78px; gap: 7px; } .stock-row img { height: 70px; } }
+@media(max-width:420px) {
+  body { padding-inline: 10px; }
+  .stock-row { grid-template-columns: 52px minmax(0, 1fr) 74px; gap: 6px; padding: 7px; }
+  .stock-row img { height: 64px; }
+}
 
 small { color: #666; }
 </style>
 
-<style>
-h1 { text-align: center !important; white-space: nowrap !important; font-size: clamp(12px, 3.5vw, 28px) !important; }
-</style>
 </head>
 
 <body>
 
 <div class="container">
 
-<h1>📦 FirstScanner – Propulsé par Nyuze 📲🚀</h1>
+<header class="entete-scanner">
+<h1>FirstScanner</h1>
+<p>Propulsé par Nyuze</p>
+</header>
 
 <div class="card">
 <h3>📊 Statistiques</h3>
