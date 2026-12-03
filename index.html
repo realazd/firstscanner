@@ -92,6 +92,9 @@ video {
 .history-panel summary span { color: #666; font-size: 13px; font-weight: 400; margin-left: 6px; }
 .history-photo { width: 100px; height: 100px; object-fit: contain; float: left; margin: 0 10px 6px 0; border-radius: 6px; background: #f7f7f7; }
 .history-title { font-size: 13px; margin: 3px 0; overflow-wrap: anywhere; }
+.history-quantity { display: inline-flex; align-items: center; gap: 8px; margin: 5px 0; }
+.history-quantity button { padding: 5px 11px; margin: 0; min-width: 36px; }
+.history-quantity strong { min-width: 24px; text-align: center; }
 
 .stock-list { max-height: 420px; overflow-y: auto; }
 .stock-row { display: grid; grid-template-columns: 188px minmax(0, 1fr) 118px; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid #eee; }
@@ -197,6 +200,10 @@ Ajouter le produit
 
 <button class="full success" onclick="sendAllTelegram()">
 📤 Envoyer vers Telegram
+</button>
+
+<button id="returnToFba" class="full" type="button">
+↩ Retour à l’application FBA
 </button>
 
 <button class="full danger" onclick="clearHistory()">
@@ -602,7 +609,12 @@ function render() {
           ${photo}
           <strong>${echapperHTML(p.code || p.ean || p.fnsku || p.sku || p.titre || "Produit")}</strong> <small>${echapperHTML(p.code_type || (p.fnsku ? "FNSKU" : "EAN"))}</small><br>
           ${p.titre ? `<div class="history-title">${echapperHTML(p.titre)}</div>` : ""}
-          Quantité : ${echapperHTML(p.quantity)}<br>
+          <div class="history-quantity" aria-label="Quantité">
+            <button type="button" class="danger" aria-label="Diminuer la quantité" onclick="ajusterQuantiteHistorique(${i}, -1)">−</button>
+            <strong>${Number(p.quantity) || 0}</strong>
+            <button type="button" class="success" aria-label="Augmenter la quantité" onclick="ajusterQuantiteHistorique(${i}, 1)">+</button>
+            <small>unité(s)</small>
+          </div><br>
           <small>${echapperHTML(p.date)}</small><br>
           <button onclick="removeProduct(${i})" class="danger">Supprimer</button>
         </div>
@@ -614,6 +626,43 @@ function removeProduct(index) {
   products.splice(index, 1);
   save();
 }
+
+function ajusterQuantiteHistorique(index, variation) {
+  const produit = products[index];
+  if (!produit) return;
+  const sku = String(produit.sku || "").trim();
+  const code = String(produit.code || produit.fnsku || produit.ean || "").trim().toUpperCase();
+  produit.quantity = Math.max(0, (Number(produit.quantity) || 0) + variation);
+
+  // Si cette ligne venait d'une sélection du stock, garder la quantité envoyée à FBA alignée.
+  const selection = selectionsStock.find((s) =>
+    (sku && String(s.sku || "").trim() === sku) ||
+    (code && String(s.code || s.fnsku || s.ean || "").trim().toUpperCase() === code)
+  );
+  if (selection) {
+    selection.quantity = Math.max(0, (Number(selection.quantity) || 0) + variation);
+    if (!selection.quantity) selectionsStock.splice(selectionsStock.indexOf(selection), 1);
+    const boutonEnvoi = document.getElementById("sendStockSelection");
+    const unites = selectionsStock.reduce((total, item) => total + (Number(item.quantity) || 0), 0);
+    if (boutonEnvoi) {
+      boutonEnvoi.hidden = !unites;
+      boutonEnvoi.textContent = `Envoyer ${unites} unité(s) sélectionnée(s) à FBA`;
+    }
+  }
+  save();
+}
+
+document.getElementById("returnToFba")?.addEventListener("click", () => {
+  const targetOrigin = new URLSearchParams(location.search).get("targetOrigin") || "";
+  const origineLocaleAutorisee = /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(targetOrigin);
+  if (window.opener && !window.opener.closed) {
+    window.opener.focus();
+    window.close();
+    return;
+  }
+  // Permet aussi le retour quand FirstScanner a été ouvert dans un onglet indépendant.
+  location.href = `${origineLocaleAutorisee ? targetOrigin : "http://127.0.0.1:8765"}/`;
+});
 
 function renderStock() {
   const zone = document.getElementById("stockResults");
