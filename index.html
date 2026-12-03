@@ -105,6 +105,13 @@ video {
 .stock-info { min-width: 0; overflow-wrap: anywhere; }
 .stock-info strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.3; }
 .stock-info small { display: block; margin-top: 4px; font-size: 11px; }
+.manual-suggestions { max-height: 300px; overflow-y: auto; border: 1px solid #d5dce3; border-radius: 8px; margin: 4px 0 10px; }
+.manual-suggestion { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; color: #222; background: #fff; border-bottom: 1px solid #eee; margin: 0; padding: 8px; }
+.manual-suggestion:last-child { border-bottom: 0; }
+.manual-suggestion:hover { background: #eef6ff; }
+.manual-suggestion img, .manual-product-choice img { width: 52px; height: 52px; flex: 0 0 52px; object-fit: contain; border-radius: 5px; background: #f7f7f7; }
+.manual-product-choice { display: flex; align-items: center; gap: 10px; padding: 9px; margin: 6px 0; border: 1px solid #a6d8b5; border-radius: 8px; background: #f1fff5; font-size: 14px; }
+#manualQuantityLabel { display: block; margin-top: 8px; font-weight: 600; }
 @media(max-width:420px) { .stock-row { grid-template-columns: 124px minmax(0, 1fr) 80px; gap: 7px; } .stock-row img { width: 120px; height: 132px; } }
 
 small { color: #666; }
@@ -177,10 +184,15 @@ h1 { text-align: center !important; white-space: nowrap !important; font-size: c
 id="eanInput"
 type="text"
 inputmode="text"
-placeholder="Entrer un EAN ou FNSKU (ex. X001234567)"
+autocomplete="off"
+placeholder="Saisir un nom, SKU, EAN ou FNSKU"
 >
+<div id="manualSuggestions" class="manual-suggestions" role="listbox" hidden></div>
+<div id="manualProductChoice" class="manual-product-choice" hidden></div>
+<label id="manualQuantityLabel" for="manualQuantity" hidden>Quantité à ajouter</label>
+<input id="manualQuantity" type="number" min="1" max="9999" step="1" value="1" aria-label="Quantité à ajouter" hidden>
 
-<button class="full success" onclick="addManual()">
+<button id="addManualButton" class="full success" onclick="addManual()">
 Ajouter le produit
 </button>
 </div>
@@ -228,6 +240,7 @@ let products = JSON.parse(
 );
 let produitsStock = [];
 let selectionsStock = [];
+let produitManuelSelectionne = null;
 
 
 function save() {
@@ -481,9 +494,128 @@ function addManual() {
 
   if (!code) return;
 
+  if (produitManuelSelectionne) {
+    const quantite = Number.parseInt(document.getElementById("manualQuantity").value, 10);
+    if (!Number.isInteger(quantite) || quantite < 1 || quantite > 9999) {
+      alert("Entre une quantité entre 1 et 9999.");
+      return;
+    }
+    ajouterProduitStockHistorique(produitManuelSelectionne, quantite);
+    ajouterSelectionStockFba(produitManuelSelectionne, quantite);
+    input.value = "";
+    document.getElementById("manualQuantity").value = "1";
+    choisirProduitManuel(null);
+    afficherSuggestionsManuelles("");
+    return;
+  }
+
   addEAN(code);
   input.value = "";
+  afficherSuggestionsManuelles("");
 }
+
+function choisirProduitManuel(produit) {
+  produitManuelSelectionne = produit;
+  const zone = document.getElementById("manualProductChoice");
+  const quantite = document.getElementById("manualQuantity");
+  const label = document.getElementById("manualQuantityLabel");
+  if (!produit) {
+    zone.hidden = true;
+    zone.replaceChildren();
+    quantite.hidden = true;
+    label.hidden = true;
+    document.getElementById("addManualButton").textContent = "Ajouter le produit";
+    return;
+  }
+  zone.replaceChildren();
+  if (produit.image) {
+    const image = document.createElement("img");
+    image.src = produit.image;
+    image.alt = "";
+    image.referrerPolicy = "no-referrer";
+    image.onerror = () => image.remove();
+    zone.append(image);
+  }
+  const details = document.createElement("span");
+  details.textContent = `${produit.titre || "Produit sans titre"} · SKU ${produit.sku || "?"}`;
+  zone.append(details);
+  zone.hidden = false;
+  quantite.hidden = false;
+  label.hidden = false;
+  quantite.focus();
+  quantite.select();
+  document.getElementById("addManualButton").textContent = "Ajouter la quantité au stock";
+}
+
+function afficherSuggestionsManuelles(texte) {
+  const zone = document.getElementById("manualSuggestions");
+  if (!zone) return;
+  zone.replaceChildren();
+  const recherche = String(texte || "").trim().toLocaleLowerCase("fr-FR");
+  if (!recherche || !produitsStock.length || produitManuelSelectionne) {
+    zone.hidden = true;
+    return;
+  }
+  const correspondants = produitsStock.filter((p) =>
+    [p.titre, p.sku, p.fnsku, p.ean].some((v) => String(v || "").toLocaleLowerCase("fr-FR").includes(recherche))
+  ).slice(0, 8);
+  if (!correspondants.length) {
+    zone.hidden = true;
+    return;
+  }
+  for (const produit of correspondants) {
+    const bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.className = "manual-suggestion";
+    bouton.setAttribute("role", "option");
+    if (produit.image) {
+      const image = document.createElement("img");
+      image.src = produit.image;
+      image.alt = "";
+      image.referrerPolicy = "no-referrer";
+      image.onerror = () => image.remove();
+      bouton.append(image);
+    }
+    const texteProduit = document.createElement("span");
+    texteProduit.textContent = `${produit.titre || "Produit sans titre"} · SKU ${produit.sku || "?"}`;
+    bouton.append(texteProduit);
+    bouton.addEventListener("click", () => choisirProduitManuel(produit));
+    zone.append(bouton);
+  }
+  zone.hidden = false;
+}
+
+function ajouterSelectionStockFba(produit, quantite) {
+  const code = produit.fnsku || produit.ean || "";
+  const cle = String(produit.sku || code);
+  const selection = selectionsStock.find((s) => String(s.sku || s.code) === cle);
+  if (selection) selection.quantity += quantite;
+  else selectionsStock.push({ code: code && validCode(code) ? code : "", ean: produit.ean || "", fnsku: produit.fnsku || "",
+    sku: produit.sku || "", code_type: produit.fnsku ? "FNSKU" : (produit.ean ? "EAN" : "SKU"), quantity: quantite });
+  const bouton = document.getElementById("sendStockSelection");
+  bouton.hidden = false;
+  const unites = selectionsStock.reduce((total, item) => total + (Number(item.quantity) || 0), 0);
+  bouton.textContent = `Envoyer ${unites} unité(s) sélectionnée(s) à FBA`;
+}
+
+document.getElementById("eanInput")?.addEventListener("input", (event) => {
+  if (produitManuelSelectionne) choisirProduitManuel(null);
+  afficherSuggestionsManuelles(event.target.value);
+});
+document.getElementById("eanInput")?.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    if (produitManuelSelectionne) addManual();
+    else {
+      const premier = document.querySelector("#manualSuggestions .manual-suggestion");
+      if (premier) premier.click();
+      else addManual();
+    }
+  }
+});
+document.getElementById("manualQuantity")?.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") { event.preventDefault(); addManual(); }
+});
 
 
 async function sendAllTelegram() {
@@ -776,6 +908,7 @@ document.getElementById("sendStockSelection")?.addEventListener("click", () => {
     document.getElementById("stockConnectCard").hidden = true;
     document.getElementById("stockCard").hidden = false;
     renderStock();
+    afficherSuggestionsManuelles(document.getElementById("eanInput")?.value || "");
   });
   window.opener.postMessage({ type: "firstscanner-stock-ready" }, targetOrigin);
 })();
