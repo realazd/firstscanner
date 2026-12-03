@@ -282,9 +282,19 @@ let scanning = false;
 let lastScan = "";
 let lastScanTime = 0;
 
+function dateHistorique(valeur) {
+  const date = String(valeur || "").trim();
+  const francaise = date.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  if (francaise) {
+    const [, jour, mois, annee, heure = 0, minute = 0, seconde = 0] = francaise;
+    return new Date(+annee, +mois - 1, +jour, +heure, +minute, +seconde).getTime();
+  }
+  return Date.parse(date) || 0;
+}
+
 let products = JSON.parse(
   localStorage.getItem("fba_products") || "[]"
-);
+).sort((a, b) => dateHistorique(b.date) - dateHistorique(a.date));
 let produitsStock = [];
 let selectionsStock = [];
 const taillePageStock = 24;
@@ -302,6 +312,10 @@ function save() {
   }
 }
 
+function afficherCaptureRecente() {
+  document.querySelector(".history-panel").open = true;
+  return save();
+}
 
 function validEAN(code) {
   return /^\d{8}$|^\d{12,14}$/.test(code);
@@ -387,7 +401,7 @@ async function ajouterPhotoProduit(fichier) {
       image.close();
     }
     products.unshift({ code_type: "PHOTO", photo, date: new Date().toLocaleString("fr-FR") });
-    const enregistree = save();
+    const enregistree = afficherCaptureRecente();
     resultat.textContent = enregistree
       ? "Photo ajoutée à l’historique de ce téléphone."
       : "Photo affichée pour cette session seulement : le stockage du navigateur est plein.";
@@ -439,7 +453,7 @@ function addEAN(code, produitStock = null, quantite = 1) {
     });
   }
 
-  const enregistre = save();
+  const enregistre = afficherCaptureRecente();
 
   document.getElementById("result").textContent =
     enregistre ? "✅ Produit ajouté : " + code : "Code ajouté pour cette session seulement : " + code;
@@ -479,9 +493,7 @@ function ajouterProduitStockHistorique(produit, quantite) {
       date, photo: "", imageStock: produit.image || ""
     });
   }
-  save();
-  const historique = document.querySelector(".history-panel");
-  if (historique) historique.open = true;
+  afficherCaptureRecente();
   document.getElementById("result").textContent =
     "✅ " + quantite + " unité(s) ajoutée(s) : " + (produit.titre || sku || code || "Produit du stock");
   confirmerAjout();
