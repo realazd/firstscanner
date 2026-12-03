@@ -206,6 +206,8 @@ Ajouter le produit
 <div id="history"></div>
 </details>
 
+<button id="printHistoryLabels" class="full" type="button">Aperçu étiquettes Vevor de l’historique</button>
+
 <button class="full" onclick="exportCSV()">
 📥 Exporter CSV
 </button>
@@ -598,6 +600,30 @@ function ajouterSelectionStockFba(produit, quantite) {
   bouton.textContent = `Envoyer ${unites} unité(s) sélectionnée(s) à FBA`;
 }
 
+function imprimerEtiquettesVevor(liste) {
+  const etiquettes = [];
+  for (const p of liste) {
+    const code = String(p.fnsku || p.ean || ((p.code_type === "EAN" || p.code_type === "FNSKU") ? p.code : "") || "").trim();
+    if (!code) continue;
+    const quantite = Math.max(0, Math.min(500, Number(p.quantity) || 0));
+    if (etiquettes.length + quantite > 500) { alert("Limite de 500 étiquettes par aperçu. Réduis les quantités et recommence."); return; }
+    for (let i = 0; i < quantite; i++) etiquettes.push({ code, type: p.fnsku || p.code_type === "FNSKU" ? "FNSKU" : "EAN", titre: p.titre || p.sku || "" });
+  }
+  if (!etiquettes.length) { alert("Aucun EAN ou FNSKU disponible dans la sélection."); return; }
+  const fenetre = window.open("", "apercu_etiquettes_vevor", "width=900,height=760");
+  if (!fenetre) { alert("Autorise les fenêtres pop-up pour afficher l’aperçu des étiquettes."); return; }
+  const contenu = JSON.stringify(etiquettes).replace(/</g, "\\u003c");
+  fenetre.document.open();
+  fenetre.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aperçu étiquettes Vevor</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.12.1/dist/JsBarcode.all.min.js"><\/script>
+  <style id="pageSize">@page{size:57mm 32mm;margin:0}.etiquette:last-child{break-after:auto;page-break-after:auto}</style><style>*{box-sizing:border-box}body{margin:0;background:#eef0f2;color:#18212b;font:14px Arial,sans-serif}.barre{position:sticky;top:0;background:#fff;padding:12px 16px;box-shadow:0 2px 8px #0002;z-index:2;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.barre strong{margin-right:auto}.barre label{display:flex;align-items:center;gap:5px}.barre input{width:72px;padding:7px;border:1px solid #bbb;border-radius:5px}.barre button{padding:9px 14px;border:0;border-radius:6px;background:#1769aa;color:white;font-weight:600;cursor:pointer}.aide{padding:8px 14px;color:#444}.plan{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 12px 28px}.etiquette{background:white;border:1px dashed #9aa4ae;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;padding:1.5mm 2mm;text-align:center;break-after:page;page-break-after:always}.nom{width:100%;font-size:7pt;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:1mm}.barres{width:96%;max-width:100%;display:block}.code{font:bold 7pt Arial,sans-serif;letter-spacing:.3px;line-height:1;margin-top:.5mm}.type{font-size:5.5pt;line-height:1;margin-top:.4mm;color:#444}@media print{body{background:#fff}.barre,.aide{display:none!important}.plan{display:block;padding:0}.etiquette{border:0;margin:0;box-shadow:none}}</style></head>
+  <body><div class="barre"><strong>Aperçu de ${etiquettes.length} étiquette(s) · Vevor</strong><label>Largeur (mm)<input id="largeur" type="number" min="20" max="100" value="57" oninput="document.getElementById('pageSize').textContent='@page{size:'+this.value+'mm '+document.getElementById('hauteur').value+'mm;margin:0}.etiquette:last-child{break-after:auto;page-break-after:auto}'"></label><label>Hauteur (mm)<input id="hauteur" type="number" min="15" max="100" value="32" oninput="document.getElementById('pageSize').textContent='@page{size:'+document.getElementById('largeur').value+'mm '+this.value+'mm;margin:0}.etiquette:last-child{break-after:auto;page-break-after:auto}'"></label><button onclick="window.print()">Imprimer</button><span id="format"></span></div><div class="aide">Vérifie l’aperçu, puis choisis l’imprimante Vevor dans la fenêtre d’impression. Une étiquette est créée par unité.</div><main class="plan" id="plan"></main>
+  <script>const etiquettes=${contenu};const plan=document.getElementById('plan');const pxParMm=96/25.4;function mettreEnPage(){const w=Math.max(20,Math.min(100,Number(document.getElementById('largeur').value)||57));const h=Math.max(15,Math.min(100,Number(document.getElementById('hauteur').value)||32));document.getElementById('format').textContent=w+' × '+h+' mm';document.querySelectorAll('.etiquette').forEach(e=>{e.style.width=w+'mm';e.style.height=h+'mm'});document.querySelectorAll('.barres').forEach(svg=>{if(window.JsBarcode){try{const code=svg.dataset.code;const format=svg.dataset.type==='EAN'?(code.length===13?'EAN13':code.length===8?'EAN8':code.length===12?'UPC':'CODE128'):'CODE128';JsBarcode(svg,code,{format,lineColor:'#000',width:1,height:Math.max(28,(h-13)*pxParMm),displayValue:false,margin:0});}catch(_){svg.replaceWith(Object.assign(document.createElement('span'),{className:'code',textContent:svg.dataset.code}));}}});}etiquettes.forEach(e=>{const carte=document.createElement('section');carte.className='etiquette';const nom=document.createElement('div');nom.className='nom';nom.textContent=e.titre||'';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.classList.add('barres');svg.dataset.code=e.code;svg.dataset.type=e.type;const code=document.createElement('div');code.className='code';code.textContent=e.code;const type=document.createElement('div');type.className='type';type.textContent=e.type;carte.append(nom,svg,code,type);plan.append(carte)});mettreEnPage();document.getElementById('largeur').addEventListener('change',mettreEnPage);document.getElementById('hauteur').addEventListener('change',mettreEnPage);if(!window.JsBarcode){const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsbarcode@3.12.1/dist/JsBarcode.all.min.js';s.onload=mettreEnPage;document.head.append(s)}<\/script></body></html>`);
+  fenetre.document.close();
+}
+
+document.getElementById("printHistoryLabels")?.addEventListener("click", () => imprimerEtiquettesVevor(products));
+
 document.getElementById("eanInput")?.addEventListener("input", (event) => {
   if (produitManuelSelectionne) choisirProduitManuel(null);
   afficherSuggestionsManuelles(event.target.value);
@@ -860,7 +886,11 @@ function renderStock() {
       envoyer.textContent = `Envoyer ${unites} unité(s) sélectionnée(s) à FBA`;
       document.getElementById("result").textContent = `✅ ${nombre} unité(s) ajoutée(s) : ${p.titre || p.sku}`;
     };
-    actions.append(quantite, bouton);
+    const boutonEtiquette = document.createElement("button");
+    boutonEtiquette.type = "button";
+    boutonEtiquette.textContent = "Étiquette";
+    boutonEtiquette.onclick = () => imprimerEtiquettesVevor([{ fnsku: p.fnsku || "", ean: p.ean || "", code_type: p.fnsku ? "FNSKU" : "EAN", titre: p.titre || p.sku, quantity: Number.parseInt(quantite.value, 10) || 1 }]);
+    actions.append(quantite, bouton, boutonEtiquette);
     ligne.append(actions);
     zone.append(ligne);
   }
