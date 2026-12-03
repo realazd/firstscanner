@@ -113,15 +113,15 @@ video {
 .manual-product-choice { display: flex; align-items: center; gap: 10px; padding: 9px; margin: 6px 0; border: 1px solid #a6d8b5; border-radius: 8px; background: #f1fff5; font-size: 14px; }
 #manualQuantityLabel:not([hidden]) { display: block; margin-top: 8px; font-weight: 600; }
 .navigation { position: fixed; inset: auto 0 0; z-index: 3; background: #fff; border-top: 1px solid #d5dce3; padding: 7px 12px calc(7px + env(safe-area-inset-bottom)); }
-.navigation div { max-width: 600px; margin: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.navigation div { max-width: 600px; margin: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .navigation button { margin: 0; padding: 8px 4px; min-height: 44px; background: #eaf3fb; color: #164b74; font-weight: 700; }
 .navigation #navigationSelection { background: #16598c; color: #fff; }
 #stockCard label { font-weight: 600; }
 #stockCard .recherche-stock { position: sticky; top: 0; background: #fff; z-index: 1; padding-block: 8px 2px; }
-#stockSelection { width: min(94vw, 520px); max-height: 85dvh; border: 0; border-radius: 12px; padding: 16px; }
-#stockSelection::backdrop { background: #16243480; }
-#stockSelection header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-#stockSelection h2 { margin: 0; font-size: 20px; }
+#stockSelection, #historyActions { width: min(94vw, 520px); max-height: 85dvh; border: 0; border-radius: 12px; padding: 16px; }
+#stockSelection::backdrop, #historyActions::backdrop { background: #16243480; }
+#stockSelection header, #historyActions header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#stockSelection h2, #historyActions h2 { margin: 0; font-size: 20px; }
 #stockSelectionItems { padding-left: 20px; overflow-wrap: anywhere; }
 #stockSelectionItems li { padding: 8px 0; }
 @media(max-width:420px) { .stock-row { grid-template-columns: 62px minmax(0, 1fr) 78px; gap: 7px; } .stock-row img { height: 70px; } }
@@ -220,7 +220,14 @@ Ajouter le produit
 <summary>Afficher / masquer la liste (<span id="historySummary">0</span>)</summary>
 <div id="history"></div>
 </details>
+</div>
+</div>
 
+<dialog id="historyActions" aria-labelledby="historyActionsTitle">
+<header>
+<h2 id="historyActionsTitle">Actions FirstScanner</h2>
+<form method="dialog"><button type="submit">Fermer</button></form>
+</header>
 <button id="printHistoryLabels" class="full" type="button">Aperçu étiquettes Vevor de l’historique</button>
 
 <button class="full" onclick="exportCSV()">
@@ -238,15 +245,14 @@ Ajouter le produit
 <button class="full danger" onclick="clearHistory()">
 🗑 Effacer l'historique
 </button>
-</div>
-
-</div>
+</dialog>
 
 <nav class="navigation" aria-label="Navigation FirstScanner">
 <div>
 <button id="navigationScanner" type="button">Scanner</button>
 <button id="navigationStock" type="button">Stock</button>
 <button id="navigationSelection" type="button">Sélection (0)</button>
+<button id="navigationActions" type="button">Actions</button>
 </div>
 </nav>
 <dialog id="stockSelection" aria-labelledby="stockSelectionTitle">
@@ -963,6 +969,9 @@ document.getElementById("navigationStock").addEventListener("click", () => {
 document.getElementById("navigationSelection").addEventListener("click", () => {
   renderSelectionStock();
   document.getElementById("stockSelection").showModal();
+});
+document.getElementById("navigationActions").addEventListener("click", () => {
+  document.getElementById("historyActions").showModal();
 });
 document.getElementById("stockSearch").addEventListener("input", () => {
   limiteStock = taillePageStock;
