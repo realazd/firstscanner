@@ -90,7 +90,7 @@ video {
 }
 .history-panel summary { cursor: pointer; font-weight: 700; }
 .history-panel summary span { color: #666; font-size: 13px; font-weight: 400; margin-left: 6px; }
-.history-photo { width: 64px; height: 64px; object-fit: contain; float: left; margin: 0 10px 6px 0; border-radius: 6px; background: #f7f7f7; }
+.history-photo { width: 100px; height: 100px; object-fit: contain; float: left; margin: 0 10px 6px 0; border-radius: 6px; background: #f7f7f7; }
 .history-title { font-size: 13px; margin: 3px 0; overflow-wrap: anywhere; }
 
 .stock-list { max-height: 420px; overflow-y: auto; }
@@ -355,6 +355,36 @@ function addEAN(code, produitStock = null, quantite = 1) {
   return true;
 }
 
+function ajouterProduitStockHistorique(produit, quantite) {
+  const sku = String(produit.sku || "").trim();
+  const fnsku = validCode(produit.fnsku || "") ? String(produit.fnsku).trim().toUpperCase() : "";
+  const ean = !fnsku && validEAN(String(produit.ean || "").trim()) ? String(produit.ean).trim() : "";
+  const code = fnsku || ean;
+  let existant = sku ? products.find((p) => String(p.sku || "").trim() === sku) : null;
+  if (!existant && code) {
+    existant = products.find((p) => String(p.code || p.fnsku || p.ean || "").trim().toUpperCase() === code);
+  }
+  if (existant) {
+    existant.quantity = Number(existant.quantity || 0) + quantite;
+    existant.sku = sku || existant.sku || "";
+    existant.titre = produit.titre || existant.titre || "";
+    if (!existant.imageStock && produit.image) existant.imageStock = produit.image;
+    if (fnsku) { existant.fnsku = fnsku; existant.code = fnsku; existant.code_type = "FNSKU"; }
+    else if (ean) { existant.ean = ean; existant.code = ean; existant.code_type = "EAN"; }
+  } else {
+    products.push({
+      ean, fnsku, code, code_type: fnsku ? "FNSKU" : (ean ? "EAN" : "SKU"),
+      sku, titre: produit.titre || "", quantity: quantite,
+      date: new Date().toLocaleString("fr-FR"), photo: "", imageStock: produit.image || ""
+    });
+  }
+  save();
+  document.getElementById("result").textContent =
+    "✅ " + quantite + " unité(s) ajoutée(s) : " + (produit.titre || sku || code || "Produit du stock");
+  confirmerAjout();
+  if (navigator.vibrate) navigator.vibrate(150);
+}
+
 async function startScanner() {
   if (scanning) return;
 
@@ -557,7 +587,7 @@ function render() {
       return `
         <div class="item">
           ${photo}
-          <strong>${echapperHTML(p.code || p.ean || p.fnsku)}</strong> <small>${echapperHTML(p.code_type || (p.fnsku ? "FNSKU" : "EAN"))}</small><br>
+          <strong>${echapperHTML(p.code || p.ean || p.fnsku || p.sku || p.titre || "Produit")}</strong> <small>${echapperHTML(p.code_type || (p.fnsku ? "FNSKU" : "EAN"))}</small><br>
           ${p.titre ? `<div class="history-title">${echapperHTML(p.titre)}</div>` : ""}
           Quantité : ${echapperHTML(p.quantity)}<br>
           <small>${echapperHTML(p.date)}</small><br>
@@ -624,7 +654,7 @@ function renderStock() {
         alert("Entre une quantité entre 1 et 9999.");
         return;
       }
-      if (code && validCode(code) && !addEAN(code, p, nombre)) return;
+      ajouterProduitStockHistorique(p, nombre);
       const cle = String(p.sku || code);
       const selectionExistante = selectionsStock.find((s) => String(s.sku || s.code) === cle);
       if (selectionExistante) selectionExistante.quantity += nombre;
@@ -635,7 +665,6 @@ function renderStock() {
       const unites = selectionsStock.reduce((total, produit) => total + produit.quantity, 0);
       envoyer.textContent = `Envoyer ${unites} unité(s) sélectionnée(s) à FBA`;
       document.getElementById("result").textContent = `✅ ${nombre} unité(s) ajoutée(s) : ${p.titre || p.sku}`;
-      if (!(code && validCode(code))) confirmerAjout();
     };
     actions.append(quantite, bouton);
     ligne.append(actions);
@@ -696,7 +725,7 @@ document.getElementById("sendStockSelection")?.addEventListener("click", () => {
   if (params.get("exportFba") !== "1" || !window.opener || !origineLocaleAutorisee) return;
   window.opener.postMessage({
     type: "firstscanner-fba-export",
-    produits: products.map(({ ean, fnsku, code, code_type, quantity, date, photo }) => ({ ean, fnsku, code, code_type, quantity, date, photo }))
+    produits: products.map((p) => ({ ean: p.ean || "", fnsku: p.fnsku || "", code: p.code || "", code_type: p.code_type || "", quantity: p.quantity, sku: p.sku || "", titre: p.titre || "", date: p.date || "", photo: p.photo || p.imageStock || "" }))
   }, targetOrigin);
   setTimeout(() => window.close(), 250);
 })();
