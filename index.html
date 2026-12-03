@@ -142,6 +142,12 @@ h1 { text-align: center !important; white-space: nowrap !important; font-size: c
 <p id="result"></p>
 </div>
 
+<div class="card" id="stockConnectCard">
+<h3>Charger mon stock FBA</h3>
+<p id="stockConnectionStatus">Ouvre FirstScanner depuis l’application FBA, puis clique ici pour récupérer ton stock.</p>
+<button id="requestFbaStock" class="full success" type="button">Récupérer mon stock FBA</button>
+</div>
+
 <div class="card" id="stockCard" hidden>
 <h3>Choisir un produit de mon stock</h3>
 <p id="stockSummary">Chargement du stock…</p>
@@ -609,6 +615,17 @@ function renderStock() {
 }
 
 document.getElementById("stockSearch")?.addEventListener("input", renderStock);
+document.getElementById("requestFbaStock")?.addEventListener("click", () => {
+  const targetOrigin = new URLSearchParams(location.search).get("targetOrigin") || "";
+  const localOrigin = /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(targetOrigin);
+  if (!window.opener || !localOrigin) {
+    document.getElementById("stockConnectionStatus").textContent =
+      "Pour charger le stock, ouvre d’abord FirstScanner avec le bouton « Ouvrir FirstScanner avec mon stock » dans l’application FBA.";
+    return;
+  }
+  document.getElementById("stockConnectionStatus").textContent = "Connexion à l’application FBA…";
+  window.opener.postMessage({ type: "firstscanner-stock-ready" }, targetOrigin);
+});
 document.getElementById("sendStockSelection")?.addEventListener("click", () => {
   const params = new URLSearchParams(location.search);
   const targetOrigin = params.get("targetOrigin") || "";
@@ -626,6 +643,7 @@ document.getElementById("sendStockSelection")?.addEventListener("click", () => {
     if (event.origin !== targetOrigin || event.source !== window.opener
         || event.data?.type !== "firstscanner-stock-data" || !Array.isArray(event.data.produits)) return;
     produitsStock = event.data.produits.filter((p) => p && typeof p === "object");
+    document.getElementById("stockConnectCard").hidden = true;
     document.getElementById("stockCard").hidden = false;
     renderStock();
   });
