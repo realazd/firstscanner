@@ -62,6 +62,9 @@ video {
 
 .full { width: 100%; }
 .success { background: #168447; }
+.sound-toggle { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; background: #168447; }
+.sound-toggle.sound-off { background: #555; }
+.sound-icon { font-size: 22px; line-height: 1; }
 .danger { background: #c62828; }
 .orange { background: #e58b00; }
 #result.ajout-flash { display: block; padding: 10px 12px; border-radius: 8px; animation: flash-ajout .65s ease-out; }
@@ -145,6 +148,7 @@ h1 { text-align: center !important; white-space: nowrap !important; font-size: c
 ■ Arrêter le scanner
 </button>
 
+<button id="toggleSound" class="sound-toggle" type="button" aria-pressed="true" aria-label="Couper le son"><span id="soundIcon" class="sound-icon" aria-hidden="true">&#128266;</span><span id="soundLabel">Son activé · bip test</span></button>
 <p id="status">Scanner arrêté</p>
 <p id="result"></p>
 </div>
@@ -236,6 +240,7 @@ function validCode(code) {
 }
 
 let audioContext = null;
+let sonActif = localStorage.getItem("fba_sound_enabled") !== "0";
 
 function activerAudio() {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -246,17 +251,19 @@ function activerAudio() {
   } catch (_) {}
 }
 
-function sonScan() {
+async function sonScan() {
+  if (!sonActif) return;
   if (!audioContext) activerAudio();
   if (!audioContext) return;
-  if (audioContext.state === "suspended") audioContext.resume();
+  if (audioContext.state === "suspended") await audioContext.resume();
+  if (audioContext.state !== "running") return;
   try {
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
     oscillator.type = "sine";
     oscillator.frequency.value = 880;
     gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.16, audioContext.currentTime + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.28, audioContext.currentTime + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.11);
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
@@ -265,6 +272,25 @@ function sonScan() {
   } catch (_) {}
 }
 
+function actualiserBoutonSon() {
+  const bouton = document.getElementById("toggleSound");
+  const actif = sonActif;
+  bouton.setAttribute("aria-pressed", String(actif));
+  bouton.setAttribute("aria-label", actif ? "Couper le son" : "Activer le son");
+  bouton.classList.toggle("sound-off", !actif);
+  document.getElementById("soundIcon").textContent = actif ? "\u{1F50A}" : "\u{1F507}";
+  document.getElementById("soundLabel").textContent = actif ? "Son activé · bip test" : "Son coupé";
+}
+
+document.getElementById("toggleSound").addEventListener("click", async () => {
+  sonActif = !sonActif;
+  localStorage.setItem("fba_sound_enabled", sonActif ? "1" : "0");
+  actualiserBoutonSon();
+  if (sonActif) {
+    activerAudio();
+    await sonScan();
+  }
+});
 function confirmerAjout() {
   const resultat = document.getElementById("result");
   resultat.classList.remove("ajout-flash");
@@ -675,6 +701,7 @@ document.getElementById("sendStockSelection")?.addEventListener("click", () => {
   setTimeout(() => window.close(), 250);
 })();
 
+actualiserBoutonSon();
 render();
 
 </script>
