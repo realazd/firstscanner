@@ -212,6 +212,18 @@ function validEAN(code) {
   return /^\d{8}$|^\d{12,14}$/.test(code);
 }
 
+function captureProductPhoto() {
+  const video = document.getElementById("video");
+  if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return "";
+  try {
+    const scale = 220 / Math.max(video.videoWidth, video.videoHeight);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.45);
+  } catch (_) { return ""; }
+}
 function addEAN(code) {
   code = String(code).trim();
 
@@ -220,18 +232,21 @@ function addEAN(code) {
     return;
   }
 
+  const photo = captureProductPhoto();
   let existing = products.find(
     p => p.ean === code && p.carton === (carton || "Sans carton")
   );
 
   if (existing) {
     existing.quantity++;
+    if (photo) existing.photo = photo;
   } else {
     products.push({
       ean: code,
       quantity: 1,
       carton: carton || "Sans carton",
-      date: new Date().toLocaleString("fr-FR")
+      date: new Date().toLocaleString("fr-FR"),
+      photo: photo || ""
     });
   }
 
@@ -467,7 +482,7 @@ function removeProduct(index) {
   if (params.get("exportFba") !== "1" || !window.opener || !origineLocaleAutorisee) return;
   window.opener.postMessage({
     type: "firstscanner-fba-export",
-    produits: products.map(({ ean, quantity, carton, date }) => ({ ean, quantity, carton, date }))
+    produits: products.map(({ ean, quantity, carton, date, photo }) => ({ ean, quantity, carton, date, photo }))
   }, targetOrigin);
   setTimeout(() => window.close(), 250);
 })();
