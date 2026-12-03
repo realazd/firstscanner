@@ -111,7 +111,7 @@ video {
 .manual-suggestion:hover { background: #eef6ff; }
 .manual-suggestion img, .manual-product-choice img { width: 52px; height: 52px; flex: 0 0 52px; object-fit: contain; border-radius: 5px; background: #f7f7f7; }
 .manual-product-choice { display: flex; align-items: center; gap: 10px; padding: 9px; margin: 6px 0; border: 1px solid #a6d8b5; border-radius: 8px; background: #f1fff5; font-size: 14px; }
-#manualQuantityLabel { display: block; margin-top: 8px; font-weight: 600; }
+#manualQuantityLabel:not([hidden]) { display: block; margin-top: 8px; font-weight: 600; }
 @media(max-width:420px) { .stock-row { grid-template-columns: 124px minmax(0, 1fr) 80px; gap: 7px; } .stock-row img { width: 120px; height: 132px; } }
 
 small { color: #666; }
