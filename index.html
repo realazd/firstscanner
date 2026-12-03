@@ -80,7 +80,12 @@ video {
   border-bottom: 1px solid #ddd;
   padding: 10px 0;
   overflow-wrap: anywhere;
+  min-height: 76px;
 }
+.history-panel summary { cursor: pointer; font-weight: 700; }
+.history-panel summary span { color: #666; font-size: 13px; font-weight: 400; margin-left: 6px; }
+.history-photo { width: 64px; height: 64px; object-fit: contain; float: left; margin: 0 10px 6px 0; border-radius: 6px; background: #f7f7f7; }
+.history-title { font-size: 13px; margin: 3px 0; overflow-wrap: anywhere; }
 
 .stock-list { max-height: 420px; overflow-y: auto; }
 .stock-row { display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid #eee; }
@@ -189,6 +194,8 @@ Créer / sélectionner un carton
 <div class="card">
 <h3>📋 Historique des scans</h3>
 
+<details class="history-panel">
+<summary>Afficher / masquer la liste (<span id="historySummary">0</span>)</summary>
 <div id="history"></div>
 
 <button class="full" onclick="exportCSV()">
@@ -202,6 +209,7 @@ Créer / sélectionner un carton
 <button class="full danger" onclick="clearHistory()">
 🗑 Effacer l'historique
 </button>
+</details>
 </div>
 
 </div>
@@ -511,6 +519,10 @@ function clearHistory() {
   save();
 }
 
+function echapperHTML(valeur) {
+  return String(valeur ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
 function render() {
 
   const total = products.reduce(
@@ -533,21 +545,29 @@ function render() {
   document.getElementById("cartons").textContent =
     cartons;
 
+  const compteurHistorique = document.getElementById("historySummary");
+  if (compteurHistorique) compteurHistorique.textContent = `${unique} produit(s) · ${total} unité(s)`;
+
   document.getElementById("history").innerHTML =
-    products.map((p, i) => `
-      <div class="item">
-        <strong>${p.code || p.ean || p.fnsku}</strong> <small>${p.code_type || (p.fnsku ? "FNSKU" : "EAN")}</small><br>
-        Quantité : ${p.quantity}<br>
-        Carton : ${p.carton}<br>
-        <small>${p.date}</small><br>
-        <button
-          onclick="removeProduct(${i})"
-          class="danger"
-        >
-          Supprimer
-        </button>
-      </div>
-    `).join("");
+    products.map((p, i) => {
+      const sourcePhoto = String(p.photo || p.imageStock || "");
+      const dataImage = /^(data:image\/(jpeg|png);base64,)/.test(sourcePhoto) && sourcePhoto.length <= 400_000;
+      const webImage = /^https:\/\//i.test(sourcePhoto);
+      const photo = dataImage || webImage
+        ? `<img class="history-photo" src="${echapperHTML(sourcePhoto)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`
+        : "";
+      return `
+        <div class="item">
+          ${photo}
+          <strong>${echapperHTML(p.code || p.ean || p.fnsku)}</strong> <small>${echapperHTML(p.code_type || (p.fnsku ? "FNSKU" : "EAN"))}</small><br>
+          ${p.titre ? `<div class="history-title">${echapperHTML(p.titre)}</div>` : ""}
+          Quantité : ${echapperHTML(p.quantity)}<br>
+          Carton : ${echapperHTML(p.carton)}<br>
+          <small>${echapperHTML(p.date)}</small><br>
+          <button onclick="removeProduct(${i})" class="danger">Supprimer</button>
+        </div>
+      `;
+    }).join("");
 }
 
 function removeProduct(index) {
