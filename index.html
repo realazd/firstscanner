@@ -82,6 +82,14 @@ video {
   overflow-wrap: anywhere;
 }
 
+.stock-list { max-height: 420px; overflow-y: auto; }
+.stock-row { display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid #eee; }
+.stock-row img { width: 52px; height: 52px; object-fit: contain; border-radius: 6px; background: #f7f7f7; }
+.stock-row button { padding: 9px 12px; white-space: nowrap; }
+.stock-info { min-width: 0; overflow-wrap: anywhere; }
+.stock-info strong { display: block; font-size: 14px; }
+.stock-info small { display: block; margin-top: 3px; }
+
 small { color: #666; }
 </style>
 
@@ -132,6 +140,14 @@ h1 { text-align: center !important; white-space: nowrap !important; font-size: c
 
 <p id="status">Scanner arrêté</p>
 <p id="result"></p>
+</div>
+
+<div class="card" id="stockCard" hidden>
+<h3>Choisir un produit de mon stock</h3>
+<p id="stockSummary">Chargement du stock…</p>
+<input id="stockSearch" type="search" placeholder="Rechercher un produit, SKU ou code-barres">
+<button id="sendStockSelection" class="full success" type="button" hidden>Envoyer la sélection à FBA</button>
+<div id="stockResults" class="stock-list"></div>
 </div>
 
 <div class="card">
@@ -197,6 +213,8 @@ let lastScanTime = 0;
 let products = JSON.parse(
   localStorage.getItem("fba_products") || "[]"
 );
+let produitsStock = [];
+let selectionsStock = [];
 
 let carton = localStorage.getItem("fba_carton") || "";
 
@@ -257,7 +275,7 @@ function captureProductPhoto() {
     return canvas.toDataURL("image/jpeg", 0.68);
   } catch (_) { return ""; }
 }
-function addEAN(code) {
+function addEAN(code, produitStock = null) {
   code = String(code).trim().toUpperCase();
 
   if (!validCode(code)) {
@@ -266,7 +284,7 @@ function addEAN(code) {
   }
 
   const isFnsku = /^X00[A-Z0-9]{7}$/.test(code);
-  const photo = captureProductPhoto();
+  const photo = produitStock ? "" : captureProductPhoto();
   let existing = products.find(
     p => (p.code || p.fnsku || p.ean) === code && p.carton === (carton || "Sans carton")
   );
@@ -274,12 +292,14 @@ function addEAN(code) {
   if (existing) {
     existing.quantity++;
     if (photo) existing.photo = photo;
+    if (produitStock) Object.assign(existing, { sku: produitStock.sku, titre: produitStock.titre, imageStock: produitStock.image });
   } else {
     products.push({
       ean: isFnsku ? "" : code,
       fnsku: isFnsku ? code : "",
       code,
       code_type: isFnsku ? "FNSKU" : "EAN",
+      ...(produitStock ? { sku: produitStock.sku, titre: produitStock.titre, imageStock: produitStock.image } : {}),
       quantity: 1,
       carton: carton || "Sans carton",
       date: new Date().toLocaleString("fr-FR"),
@@ -529,7 +549,89 @@ function removeProduct(index) {
   save();
 }
 
+function renderStock() {
+  const zone = document.getElementById("stockResults");
+  if (!zone) return;
+  zone.replaceChildren();
+  const recherche = (document.getElementById("stockSearch")?.value || "").trim().toLocaleLowerCase("fr-FR");
+  const correspondants = produitsStock.filter((p) =>
+    [p.titre, p.sku, p.fnsku, p.ean].some((v) => String(v || "").toLocaleLowerCase("fr-FR").includes(recherche))
+  );
+  document.getElementById("stockSummary").textContent = produitsStock.length
+    ? `${produitsStock.length} produit(s) en stock · ${correspondants.length} résultat(s)`
+    : "Aucun produit en stock transmis. Ouvre cette page depuis l’application FBA.";
+  for (const p of correspondants.slice(0, 100)) {
+    const code = p.fnsku || p.ean || "";
+    const ligne = document.createElement("div");
+    ligne.className = "stock-row";
+    if (p.image) {
+      const photo = document.createElement("img");
+      photo.src = p.image;
+      photo.alt = "";
+      photo.referrerPolicy = "no-referrer";
+      photo.onerror = () => photo.remove();
+      ligne.append(photo);
+    } else {
+      const espace = document.createElement("span");
+      ligne.append(espace);
+    }
+    const infos = document.createElement("div");
+    infos.className = "stock-info";
+    const titre = document.createElement("strong");
+    titre.textContent = p.titre || "Produit sans titre";
+    const details = document.createElement("small");
+    details.textContent = `SKU ${p.sku || "?"} · ${code ? `FNSKU/EAN ${code}` : "aucun code-barres"} · stock ${p.stock ?? "?"}`;
+    infos.append(titre, details);
+    ligne.append(infos);
+    const bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.textContent = code ? "Ajouter" : "Sans code";
+    bouton.disabled = !code;
+    bouton.onclick = () => {
+      if (addEAN(code, p)) {
+        const selectionExistante = selectionsStock.find((s) => s.code === code);
+        if (selectionExistante) selectionExistante.quantity++;
+        else selectionsStock.push({ code, ean: p.ean || "", fnsku: p.fnsku || "", sku: p.sku || "", code_type: p.fnsku ? "FNSKU" : "EAN", quantity: 1 });
+        const envoyer = document.getElementById("sendStockSelection");
+        envoyer.hidden = false;
+        envoyer.textContent = `Envoyer ${selectionsStock.length} produit(s) sélectionné(s) à FBA`;
+        document.getElementById("result").textContent = `✅ Ajouté depuis le stock : ${p.titre || p.sku}`;
+      }
+    };
+    ligne.append(bouton);
+    zone.append(ligne);
+  }
+  if (correspondants.length > 100) {
+    const note = document.createElement("p");
+    note.textContent = "Affichage limité aux 100 premiers résultats. Affine ta recherche.";
+    zone.append(note);
+  }
+}
+
+document.getElementById("stockSearch")?.addEventListener("input", renderStock);
+document.getElementById("sendStockSelection")?.addEventListener("click", () => {
+  const params = new URLSearchParams(location.search);
+  const targetOrigin = params.get("targetOrigin") || "";
+  if (!selectionsStock.length || !window.opener) return;
+  window.opener.postMessage({ type: "firstscanner-stock-selection-export", produits: selectionsStock }, targetOrigin);
+});
+
 // Export local uniquement vers l'application Amazon_SPAPI qui a ouvert cette page.
+(function recevoirStockAmazon() {
+  const params = new URLSearchParams(location.search);
+  const targetOrigin = params.get("targetOrigin") || "";
+  const origineLocaleAutorisee = /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(targetOrigin);
+  if (params.get("stockFba") !== "1" || !window.opener || !origineLocaleAutorisee) return;
+  window.addEventListener("message", (event) => {
+    if (event.origin !== targetOrigin || event.source !== window.opener
+        || event.data?.type !== "firstscanner-stock-data" || !Array.isArray(event.data.produits)) return;
+    produitsStock = event.data.produits.filter((p) => p && typeof p === "object");
+    document.getElementById("stockCard").hidden = false;
+    renderStock();
+  });
+  window.opener.postMessage({ type: "firstscanner-stock-ready" }, targetOrigin);
+})();
+
 (function exporterVersAmazonSpapi() {
   const params = new URLSearchParams(location.search);
   const targetOrigin = params.get("targetOrigin") || "";
