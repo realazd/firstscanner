@@ -15,7 +15,7 @@ body {
   font-family: Arial, sans-serif;
   background: #f1f3f5;
   margin: 0;
-  padding: 15px;
+  padding: 15px 15px calc(88px + env(safe-area-inset-bottom));
 }
 
 .container {
@@ -96,14 +96,14 @@ video {
 .history-quantity button { padding: 5px 11px; margin: 0; min-width: 36px; }
 .history-quantity strong { min-width: 24px; text-align: center; }
 
-.stock-list { max-height: 420px; overflow-y: auto; }
-.stock-row { display: grid; grid-template-columns: 188px minmax(0, 1fr) 118px; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid #eee; }
-.stock-row img { width: 180px; height: 180px; object-fit: contain; border-radius: 6px; background: #f7f7f7; }
+.stock-row { display: grid; grid-template-columns: 88px minmax(0, 1fr) 110px; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid #eee; }
+.stock-row img { width: 100%; height: 88px; object-fit: contain; border-radius: 6px; background: #f7f7f7; }
 .stock-actions { display: grid; grid-template-columns: 1fr; gap: 4px; }
 .stock-actions input { margin: 0; padding: 8px; text-align: center; }
 .stock-actions button { padding: 9px 8px; white-space: nowrap; }
 .stock-info { min-width: 0; overflow-wrap: anywhere; }
-.stock-info strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.3; }
+.stock-info a { font-size: 14px; font-weight: 700; line-height: 1.3; }
+.stock-info a, .history-title a, #stockSelectionItems a { color: #14598c; text-underline-offset: 3px; }
 .stock-info small { display: block; margin-top: 4px; font-size: 11px; }
 .manual-suggestions { max-height: 300px; overflow-y: auto; border: 1px solid #d5dce3; border-radius: 8px; margin: 4px 0 10px; }
 .manual-suggestion { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; color: #222; background: #fff; border-bottom: 1px solid #eee; margin: 0; padding: 8px; }
@@ -112,7 +112,19 @@ video {
 .manual-suggestion img, .manual-product-choice img { width: 52px; height: 52px; flex: 0 0 52px; object-fit: contain; border-radius: 5px; background: #f7f7f7; }
 .manual-product-choice { display: flex; align-items: center; gap: 10px; padding: 9px; margin: 6px 0; border: 1px solid #a6d8b5; border-radius: 8px; background: #f1fff5; font-size: 14px; }
 #manualQuantityLabel:not([hidden]) { display: block; margin-top: 8px; font-weight: 600; }
-@media(max-width:420px) { .stock-row { grid-template-columns: 124px minmax(0, 1fr) 80px; gap: 7px; } .stock-row img { width: 120px; height: 132px; } }
+.navigation { position: fixed; inset: auto 0 0; z-index: 3; background: #fff; border-top: 1px solid #d5dce3; padding: 7px 12px calc(7px + env(safe-area-inset-bottom)); }
+.navigation div { max-width: 600px; margin: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.navigation button { margin: 0; padding: 8px 4px; min-height: 44px; background: #eaf3fb; color: #164b74; font-weight: 700; }
+.navigation #navigationSelection { background: #16598c; color: #fff; }
+#stockCard label { font-weight: 600; }
+#stockCard .recherche-stock { position: sticky; top: 0; background: #fff; z-index: 1; padding-block: 8px 2px; }
+#stockSelection { width: min(94vw, 520px); max-height: 85dvh; border: 0; border-radius: 12px; padding: 16px; }
+#stockSelection::backdrop { background: #16243480; }
+#stockSelection header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#stockSelection h2 { margin: 0; font-size: 20px; }
+#stockSelectionItems { padding-left: 20px; overflow-wrap: anywhere; }
+#stockSelectionItems li { padding: 8px 0; }
+@media(max-width:420px) { .stock-row { grid-template-columns: 62px minmax(0, 1fr) 78px; gap: 7px; } .stock-row img { height: 70px; } }
 
 small { color: #666; }
 </style>
@@ -145,7 +157,7 @@ h1 { text-align: center !important; white-space: nowrap !important; font-size: c
 </div>
 </div>
 
-<div class="card">
+<div class="card" id="scannerCard">
 <h3>📷 Scanner un produit</h3>
 
 <video id="video" muted playsinline></video>
@@ -172,9 +184,12 @@ h1 { text-align: center !important; white-space: nowrap !important; font-size: c
 <div class="card" id="stockCard" hidden>
 <h3>Choisir un produit de mon stock</h3>
 <p id="stockSummary">Chargement du stock…</p>
-<input id="stockSearch" type="search" placeholder="Rechercher un produit, SKU ou code-barres">
-<button id="sendStockSelection" class="full success" type="button" hidden>Envoyer la sélection à FBA</button>
+<div class="recherche-stock">
+<label for="stockSearch">Rechercher dans le stock</label>
+<input id="stockSearch" type="search" placeholder="Nom, SKU, ASIN, EAN ou FNSKU">
+</div>
 <div id="stockResults" class="stock-list"></div>
+<button id="stockMore" class="full" type="button" hidden>Voir plus de produits</button>
 </div>
 
 <div class="card">
@@ -227,6 +242,23 @@ Ajouter le produit
 
 </div>
 
+<nav class="navigation" aria-label="Navigation FirstScanner">
+<div>
+<button id="navigationScanner" type="button">Scanner</button>
+<button id="navigationStock" type="button">Stock</button>
+<button id="navigationSelection" type="button">Sélection (0)</button>
+</div>
+</nav>
+<dialog id="stockSelection" aria-labelledby="stockSelectionTitle">
+<header>
+<h2 id="stockSelectionTitle">Sélection FBA</h2>
+<form method="dialog"><button type="submit">Fermer</button></form>
+</header>
+<p id="stockSelectionSummary"></p>
+<ul id="stockSelectionItems"></ul>
+<button id="sendStockSelection" class="full success" type="button" hidden>Envoyer la sélection à FBA</button>
+</dialog>
+
 <script>
 
 const TELEGRAM_WORKER_URL =
@@ -242,6 +274,8 @@ let products = JSON.parse(
 );
 let produitsStock = [];
 let selectionsStock = [];
+const taillePageStock = 24;
+let limiteStock = taillePageStock;
 let produitManuelSelectionne = null;
 
 
@@ -361,14 +395,14 @@ function addEAN(code, produitStock = null, quantite = 1) {
   if (existing) {
     existing.quantity += quantite;
     if (photo) existing.photo = photo;
-    if (produitStock) Object.assign(existing, { sku: produitStock.sku, titre: produitStock.titre, imageStock: produitStock.image });
+    if (produitStock) Object.assign(existing, { sku: produitStock.sku, asin: produitStock.asin, titre: produitStock.titre, imageStock: produitStock.image });
   } else {
     products.push({
       ean: isFnsku ? "" : code,
       fnsku: isFnsku ? code : "",
       code,
       code_type: isFnsku ? "FNSKU" : "EAN",
-      ...(produitStock ? { sku: produitStock.sku, titre: produitStock.titre, imageStock: produitStock.image } : {}),
+      ...(produitStock ? { sku: produitStock.sku, asin: produitStock.asin, titre: produitStock.titre, imageStock: produitStock.image } : {}),
       quantity: quantite,
       date: new Date().toLocaleString("fr-FR"),
       photo: photo || ""
@@ -400,6 +434,7 @@ function ajouterProduitStockHistorique(produit, quantite) {
   if (existant) {
     existant.quantity = (Number(existant.quantity) || 0) + quantite;
     existant.sku = sku || existant.sku || "";
+    existant.asin = produit.asin || existant.asin || "";
     existant.titre = produit.titre || existant.titre || "";
     existant.date = date;
     if (!existant.imageStock && produit.image) existant.imageStock = produit.image;
@@ -410,7 +445,7 @@ function ajouterProduitStockHistorique(produit, quantite) {
   } else {
     products.unshift({
       ean, fnsku, code, code_type: fnsku ? "FNSKU" : (ean ? "EAN" : "SKU"),
-      sku, titre: produit.titre || "", quantity: quantite,
+      sku, asin: produit.asin || "", titre: produit.titre || "", quantity: quantite,
       date, photo: "", imageStock: produit.image || ""
     });
   }
@@ -593,11 +628,9 @@ function ajouterSelectionStockFba(produit, quantite) {
   const selection = selectionsStock.find((s) => String(s.sku || s.code) === cle);
   if (selection) selection.quantity += quantite;
   else selectionsStock.push({ code: code && validCode(code) ? code : "", ean: produit.ean || "", fnsku: produit.fnsku || "",
-    sku: produit.sku || "", code_type: produit.fnsku ? "FNSKU" : (produit.ean ? "EAN" : "SKU"), quantity: quantite });
-  const bouton = document.getElementById("sendStockSelection");
-  bouton.hidden = false;
-  const unites = selectionsStock.reduce((total, item) => total + (Number(item.quantity) || 0), 0);
-  bouton.textContent = `Envoyer ${unites} unité(s) sélectionnée(s) à FBA`;
+    sku: produit.sku || "", asin: produit.asin || "", titre: produit.titre || "",
+    code_type: produit.fnsku ? "FNSKU" : (produit.ean ? "EAN" : "SKU"), quantity: quantite });
+  renderSelectionStock();
 }
 
 function imprimerEtiquettesVevor(liste) {
@@ -737,6 +770,39 @@ function echapperHTML(valeur) {
   return String(valeur ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+function lienAmazon(produit) {
+  const asin = String(produit.asin || "").trim();
+  if (/^[A-Z0-9]{10}$/i.test(asin)) return "https://www.amazon.fr/dp/" + asin.toUpperCase();
+  const recherche = produit.titre || produit.ean || produit.sku || produit.code || "";
+  return "https://www.amazon.fr/s?k=" + encodeURIComponent(recherche);
+}
+
+function titreAmazon(produit) {
+  const lien = document.createElement("a");
+  lien.href = lienAmazon(produit);
+  lien.target = "_blank";
+  lien.rel = "noopener noreferrer";
+  lien.textContent = produit.titre || produit.sku || "Produit sans titre";
+  return lien;
+}
+
+function renderSelectionStock() {
+  const unites = selectionsStock.reduce((total, produit) => total + produit.quantity, 0);
+  document.getElementById("navigationSelection").textContent = `Sélection (${unites})`;
+  document.getElementById("stockSelectionSummary").textContent = unites
+    ? `${selectionsStock.length} produit(s) · ${unites} unité(s)`
+    : "Aucun produit sélectionné.";
+  const bouton = document.getElementById("sendStockSelection");
+  bouton.hidden = !unites;
+  bouton.textContent = `Envoyer ${unites} unité(s) à FBA`;
+  const liste = document.getElementById("stockSelectionItems");
+  liste.replaceChildren(...selectionsStock.map((produit) => {
+    const item = document.createElement("li");
+    item.append(titreAmazon(produit), ` · × ${produit.quantity}`);
+    return item;
+  }));
+}
+
 function render() {
 
   const total = products.reduce((sum, p) => sum + (Number(p.quantity) || 0), 0);
@@ -766,7 +832,7 @@ function render() {
         <div class="item">
           ${photo}
           <strong>${echapperHTML(p.code || p.ean || p.fnsku || p.sku || p.titre || "Produit")}</strong> <small>${echapperHTML(p.code_type || (p.fnsku ? "FNSKU" : "EAN"))}</small><br>
-          ${p.titre ? `<div class="history-title">${echapperHTML(p.titre)}</div>` : ""}
+          ${p.titre ? `<div class="history-title"><a href="${echapperHTML(lienAmazon(p))}" target="_blank" rel="noopener noreferrer">${echapperHTML(p.titre)}</a></div>` : ""}
           <div class="history-quantity" aria-label="Quantité">
             <button type="button" class="danger" aria-label="Diminuer la quantité" onclick="ajusterQuantiteHistorique(${i}, -1)">−</button>
             <strong>${Number(p.quantity) || 0}</strong>
@@ -800,12 +866,7 @@ function ajusterQuantiteHistorique(index, variation) {
   if (selection) {
     selection.quantity = Math.max(0, (Number(selection.quantity) || 0) + variation);
     if (!selection.quantity) selectionsStock.splice(selectionsStock.indexOf(selection), 1);
-    const boutonEnvoi = document.getElementById("sendStockSelection");
-    const unites = selectionsStock.reduce((total, item) => total + (Number(item.quantity) || 0), 0);
-    if (boutonEnvoi) {
-      boutonEnvoi.hidden = !unites;
-      boutonEnvoi.textContent = `Envoyer ${unites} unité(s) sélectionnée(s) à FBA`;
-    }
+    renderSelectionStock();
   }
   save();
 }
@@ -827,18 +888,18 @@ document.getElementById("returnToFba")?.addEventListener("click", () => {
   location.href = `${origineAutorisee ? targetOrigin : "http://127.0.0.1:8765"}/`;
 });
 
-function renderStock() {
+function renderStock(debut = 0) {
   const zone = document.getElementById("stockResults");
   if (!zone) return;
-  zone.replaceChildren();
+  if (!debut) zone.replaceChildren();
   const recherche = (document.getElementById("stockSearch")?.value || "").trim().toLocaleLowerCase("fr-FR");
   const correspondants = produitsStock.filter((p) =>
-    [p.titre, p.sku, p.fnsku, p.ean].some((v) => String(v || "").toLocaleLowerCase("fr-FR").includes(recherche))
+    [p.titre, p.sku, p.asin, p.fnsku, p.ean].some((v) => String(v || "").toLocaleLowerCase("fr-FR").includes(recherche))
   );
   document.getElementById("stockSummary").textContent = produitsStock.length
     ? `${produitsStock.length} produit(s) en stock · ${correspondants.length} résultat(s)`
     : "Aucun produit en stock transmis. Ouvre cette page depuis l’application FBA.";
-  for (const p of correspondants.slice(0, 100)) {
+  for (const p of correspondants.slice(debut, limiteStock)) {
     const code = p.fnsku || p.ean || "";
     const ligne = document.createElement("div");
     ligne.className = "stock-row";
@@ -846,6 +907,7 @@ function renderStock() {
       const photo = document.createElement("img");
       photo.src = p.image;
       photo.alt = "";
+      photo.loading = "lazy";
       photo.referrerPolicy = "no-referrer";
       photo.onerror = () => photo.remove();
       ligne.append(photo);
@@ -855,8 +917,7 @@ function renderStock() {
     }
     const infos = document.createElement("div");
     infos.className = "stock-info";
-    const titre = document.createElement("strong");
-    titre.textContent = p.titre || "Produit sans titre";
+    const titre = titreAmazon(p);
     const details = document.createElement("small");
     details.textContent = `Créé le ${p.cree || "date inconnue"} · SKU ${p.sku || "?"} · ${code ? `FNSKU/EAN ${code}` : "aucun code-barres"} · stock ${p.stock ?? "?"}`;
     infos.append(titre, details);
@@ -880,15 +941,7 @@ function renderStock() {
         return;
       }
       ajouterProduitStockHistorique(p, nombre);
-      const cle = String(p.sku || code);
-      const selectionExistante = selectionsStock.find((s) => String(s.sku || s.code) === cle);
-      if (selectionExistante) selectionExistante.quantity += nombre;
-      else selectionsStock.push({ code: code && validCode(code) ? code : "", ean: p.ean || "", fnsku: p.fnsku || "",
-        sku: p.sku || "", code_type: p.fnsku ? "FNSKU" : (p.ean ? "EAN" : "SKU"), quantity: nombre });
-      const envoyer = document.getElementById("sendStockSelection");
-      envoyer.hidden = false;
-      const unites = selectionsStock.reduce((total, produit) => total + produit.quantity, 0);
-      envoyer.textContent = `Envoyer ${unites} unité(s) sélectionnée(s) à FBA`;
+      ajouterSelectionStockFba(p, nombre);
       document.getElementById("result").textContent = `✅ ${nombre} unité(s) ajoutée(s) : ${p.titre || p.sku}`;
     };
     const boutonEtiquette = document.createElement("button");
@@ -899,14 +952,27 @@ function renderStock() {
     ligne.append(actions);
     zone.append(ligne);
   }
-  if (correspondants.length > 100) {
-    const note = document.createElement("p");
-    note.textContent = "Affichage limité aux 100 premiers résultats. Affine ta recherche.";
-    zone.append(note);
-  }
+  document.getElementById("stockMore").hidden = correspondants.length <= limiteStock;
 }
 
-document.getElementById("stockSearch")?.addEventListener("input", renderStock);
+document.getElementById("navigationScanner").addEventListener("click", () => document.getElementById("scannerCard").scrollIntoView());
+document.getElementById("navigationStock").addEventListener("click", () => {
+  const stock = document.getElementById("stockCard");
+  (stock.hidden ? document.getElementById("stockConnectCard") : stock).scrollIntoView();
+});
+document.getElementById("navigationSelection").addEventListener("click", () => {
+  renderSelectionStock();
+  document.getElementById("stockSelection").showModal();
+});
+document.getElementById("stockSearch").addEventListener("input", () => {
+  limiteStock = taillePageStock;
+  renderStock();
+});
+document.getElementById("stockMore").addEventListener("click", () => {
+  const debut = limiteStock;
+  limiteStock += taillePageStock;
+  renderStock(debut);
+});
 document.getElementById("requestFbaStock")?.addEventListener("click", () => {
   const targetOrigin = new URLSearchParams(location.search).get("targetOrigin") || "";
   if (!window.opener || !origineFbaAutorisee(targetOrigin)) {
