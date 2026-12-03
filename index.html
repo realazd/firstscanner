@@ -681,7 +681,12 @@ document.getElementById("sendStockSelection")?.addEventListener("click", () => {
   window.addEventListener("message", (event) => {
     if (event.origin !== targetOrigin || event.source !== window.opener
         || event.data?.type !== "firstscanner-stock-data" || !Array.isArray(event.data.produits)) return;
-    produitsStock = event.data.produits.filter((p) => p && typeof p === "object");
+    const horodatageCreation = (p) => {
+      const m = String(p.cree || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])).getTime() : 0;
+    };
+    produitsStock = event.data.produits.filter((p) => p && typeof p === "object")
+      .sort((a, b) => horodatageCreation(b) - horodatageCreation(a));
     document.getElementById("stockConnectCard").hidden = true;
     document.getElementById("stockCard").hidden = false;
     renderStock();
