@@ -88,12 +88,15 @@ video {
 .history-title { font-size: 13px; margin: 3px 0; overflow-wrap: anywhere; }
 
 .stock-list { max-height: 420px; overflow-y: auto; }
-.stock-row { display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid #eee; }
-.stock-row img { width: 52px; height: 52px; object-fit: contain; border-radius: 6px; background: #f7f7f7; }
-.stock-row button { padding: 9px 12px; white-space: nowrap; }
+.stock-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) 118px; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid #eee; }
+.stock-row img { width: 100px; height: 100px; object-fit: contain; border-radius: 6px; background: #f7f7f7; }
+.stock-actions { display: grid; grid-template-columns: 1fr; gap: 4px; }
+.stock-actions input { margin: 0; padding: 8px; text-align: center; }
+.stock-actions button { padding: 9px 8px; white-space: nowrap; }
 .stock-info { min-width: 0; overflow-wrap: anywhere; }
-.stock-info strong { display: block; font-size: 14px; }
-.stock-info small { display: block; margin-top: 3px; }
+.stock-info strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.3; }
+.stock-info small { display: block; margin-top: 4px; font-size: 11px; }
+@media(max-width:420px) { .stock-row { grid-template-columns: 82px minmax(0, 1fr) 80px; gap: 7px; } .stock-row img { width: 78px; height: 88px; } }
 
 small { color: #666; }
 </style>
@@ -289,7 +292,7 @@ function captureProductPhoto() {
     return canvas.toDataURL("image/jpeg", 0.68);
   } catch (_) { return ""; }
 }
-function addEAN(code, produitStock = null) {
+function addEAN(code, produitStock = null, quantite = 1) {
   code = String(code).trim().toUpperCase();
 
   if (!validCode(code)) {
@@ -304,7 +307,7 @@ function addEAN(code, produitStock = null) {
   );
 
   if (existing) {
-    existing.quantity++;
+    existing.quantity += quantite;
     if (photo) existing.photo = photo;
     if (produitStock) Object.assign(existing, { sku: produitStock.sku, titre: produitStock.titre, imageStock: produitStock.image });
   } else {
@@ -314,7 +317,7 @@ function addEAN(code, produitStock = null) {
       code,
       code_type: isFnsku ? "FNSKU" : "EAN",
       ...(produitStock ? { sku: produitStock.sku, titre: produitStock.titre, imageStock: produitStock.image } : {}),
-      quantity: 1,
+      quantity: quantite,
       carton: carton || "Sans carton",
       date: new Date().toLocaleString("fr-FR"),
       photo: photo || ""
@@ -609,22 +612,38 @@ function renderStock() {
     details.textContent = `Créé le ${p.cree || "date inconnue"} · SKU ${p.sku || "?"} · ${code ? `FNSKU/EAN ${code}` : "aucun code-barres"} · stock ${p.stock ?? "?"}`;
     infos.append(titre, details);
     ligne.append(infos);
+    const actions = document.createElement("div");
+    actions.className = "stock-actions";
+    const quantite = document.createElement("input");
+    quantite.type = "number";
+    quantite.min = "1";
+    quantite.max = "9999";
+    quantite.step = "1";
+    quantite.value = "1";
+    quantite.setAttribute("aria-label", "Quantité à ajouter");
     const bouton = document.createElement("button");
     bouton.type = "button";
     bouton.textContent = "Ajouter";
     bouton.onclick = () => {
-      if (code && validCode(code) && !addEAN(code, p)) return;
+      const nombre = Number.parseInt(quantite.value, 10);
+      if (!Number.isInteger(nombre) || nombre < 1 || nombre > 9999) {
+        alert("Entre une quantité entre 1 et 9999.");
+        return;
+      }
+      if (code && validCode(code) && !addEAN(code, p, nombre)) return;
       const cle = String(p.sku || code);
       const selectionExistante = selectionsStock.find((s) => String(s.sku || s.code) === cle);
-      if (selectionExistante) selectionExistante.quantity++;
+      if (selectionExistante) selectionExistante.quantity += nombre;
       else selectionsStock.push({ code: code && validCode(code) ? code : "", ean: p.ean || "", fnsku: p.fnsku || "",
-        sku: p.sku || "", code_type: p.fnsku ? "FNSKU" : (p.ean ? "EAN" : "SKU"), quantity: 1 });
+        sku: p.sku || "", code_type: p.fnsku ? "FNSKU" : (p.ean ? "EAN" : "SKU"), quantity: nombre });
       const envoyer = document.getElementById("sendStockSelection");
       envoyer.hidden = false;
-      envoyer.textContent = `Envoyer ${selectionsStock.length} produit(s) sélectionné(s) à FBA`;
-      document.getElementById("result").textContent = `✅ Ajouté depuis le stock : ${p.titre || p.sku}`;
+      const unites = selectionsStock.reduce((total, produit) => total + produit.quantity, 0);
+      envoyer.textContent = `Envoyer ${unites} unité(s) sélectionnée(s) à FBA`;
+      document.getElementById("result").textContent = `✅ ${nombre} unité(s) ajoutée(s) : ${p.titre || p.sku}`;
     };
-    ligne.append(bouton);
+    actions.append(quantite, bouton);
+    ligne.append(actions);
     zone.append(ligne);
   }
   if (correspondants.length > 100) {
