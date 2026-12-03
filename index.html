@@ -810,16 +810,21 @@ function ajusterQuantiteHistorique(index, variation) {
   save();
 }
 
+function origineFbaAutorisee(origine) {
+  return /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(origine)
+    || origine === "https://azadine.tailda66d0.ts.net";
+}
+
 document.getElementById("returnToFba")?.addEventListener("click", () => {
   const targetOrigin = new URLSearchParams(location.search).get("targetOrigin") || "";
-  const origineLocaleAutorisee = /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(targetOrigin);
+  const origineAutorisee = origineFbaAutorisee(targetOrigin);
   if (window.opener && !window.opener.closed) {
     window.opener.focus();
     window.close();
     return;
   }
   // Permet aussi le retour quand FirstScanner a été ouvert dans un onglet indépendant.
-  location.href = `${origineLocaleAutorisee ? targetOrigin : "http://127.0.0.1:8765"}/`;
+  location.href = `${origineAutorisee ? targetOrigin : "http://127.0.0.1:8765"}/`;
 });
 
 function renderStock() {
@@ -904,8 +909,7 @@ function renderStock() {
 document.getElementById("stockSearch")?.addEventListener("input", renderStock);
 document.getElementById("requestFbaStock")?.addEventListener("click", () => {
   const targetOrigin = new URLSearchParams(location.search).get("targetOrigin") || "";
-  const localOrigin = /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(targetOrigin);
-  if (!window.opener || !localOrigin) {
+  if (!window.opener || !origineFbaAutorisee(targetOrigin)) {
     document.getElementById("stockConnectionStatus").textContent =
       "Pour charger le stock, ouvre d’abord FirstScanner avec le bouton « Ouvrir FirstScanner avec mon stock » dans l’application FBA.";
     return;
@@ -916,7 +920,7 @@ document.getElementById("requestFbaStock")?.addEventListener("click", () => {
 document.getElementById("sendStockSelection")?.addEventListener("click", () => {
   const params = new URLSearchParams(location.search);
   const targetOrigin = params.get("targetOrigin") || "";
-  if (!selectionsStock.length || !window.opener) return;
+  if (!selectionsStock.length || !window.opener || !origineFbaAutorisee(targetOrigin)) return;
   window.opener.postMessage({ type: "firstscanner-stock-selection-export", produits: selectionsStock }, targetOrigin);
 });
 
@@ -924,8 +928,7 @@ document.getElementById("sendStockSelection")?.addEventListener("click", () => {
 (function recevoirStockAmazon() {
   const params = new URLSearchParams(location.search);
   const targetOrigin = params.get("targetOrigin") || "";
-  const origineLocaleAutorisee = /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(targetOrigin);
-  if (params.get("stockFba") !== "1" || !window.opener || !origineLocaleAutorisee) return;
+  if (params.get("stockFba") !== "1" || !window.opener || !origineFbaAutorisee(targetOrigin)) return;
   window.addEventListener("message", (event) => {
     if (event.origin !== targetOrigin || event.source !== window.opener
         || event.data?.type !== "firstscanner-stock-data" || !Array.isArray(event.data.produits)) return;
@@ -946,8 +949,7 @@ document.getElementById("sendStockSelection")?.addEventListener("click", () => {
 (function exporterVersAmazonSpapi() {
   const params = new URLSearchParams(location.search);
   const targetOrigin = params.get("targetOrigin") || "";
-  const origineLocaleAutorisee = /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(targetOrigin);
-  if (params.get("exportFba") !== "1" || !window.opener || !origineLocaleAutorisee) return;
+  if (params.get("exportFba") !== "1" || !window.opener || !origineFbaAutorisee(targetOrigin)) return;
   window.opener.postMessage({
     type: "firstscanner-fba-export",
     produits: products.map((p) => ({ ean: p.ean || "", fnsku: p.fnsku || "", code: p.code || "", code_type: p.code_type || "", quantity: p.quantity, sku: p.sku || "", titre: p.titre || "", date: p.date || "", photo: p.photo || p.imageStock || "" }))
