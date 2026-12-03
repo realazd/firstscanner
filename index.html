@@ -586,7 +586,7 @@ function renderStock() {
     const titre = document.createElement("strong");
     titre.textContent = p.titre || "Produit sans titre";
     const details = document.createElement("small");
-    details.textContent = `SKU ${p.sku || "?"} · ${code ? `FNSKU/EAN ${code}` : "aucun code-barres"} · stock ${p.stock ?? "?"}`;
+    details.textContent = `Créé le ${p.cree || "date inconnue"} · SKU ${p.sku || "?"} · ${code ? `FNSKU/EAN ${code}` : "aucun code-barres"} · stock ${p.stock ?? "?"}`;
     infos.append(titre, details);
     ligne.append(infos);
     const bouton = document.createElement("button");
