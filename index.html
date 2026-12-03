@@ -812,8 +812,14 @@ function transmettrePhotosTelegram(photos) {
 async function sendAllTelegram() {
 
   const lignesCodees = products.filter((p) => p.code || p.ean || p.fnsku || p.sku);
-  if (!lignesCodees.length) {
-    alert("Aucun code produit à envoyer sur Telegram.");
+  const photos = products.filter((p) => /^data:image\/(?:jpeg|png);base64,/.test(p.photo || ""))
+    .map((p) => ({ code: p.code || p.ean || p.fnsku || p.sku || "", photo: p.photo }));
+  if (!lignesCodees.length && !photos.length) {
+    alert("Aucun produit ni photo à envoyer sur Telegram.");
+    return;
+  }
+  if (photos.length > 50) {
+    alert("Telegram accepte jusqu’à 50 photos par envoi depuis FirstScanner.");
     return;
   }
 
@@ -822,16 +828,19 @@ async function sendAllTelegram() {
     " | Quantité : " + p.quantity
   ).join("\n");
 
-  const photos = Object.fromEntries(lignesCodees.filter((p) => /^data:image\/(?:jpeg|png);base64,/.test(p.photo || ""))
-    .map((p) => [p.code || p.ean || p.fnsku || p.sku, p.photo]));
-  const nombrePhotos = Object.keys(photos).length;
-  if (!confirm(nombrePhotos ? `Envoyer l’inventaire et sa référence pour ${nombrePhotos} photo(s) vers Telegram ?`
+  const photosLiees = Object.fromEntries(photos.filter((p) => p.code).map((p) => [p.code, p.photo]));
+  if (!confirm(photos.length ? `Envoyer ${photos.length} photo(s) et les codes disponibles vers Telegram ?`
     : "Envoyer les codes de l’historique vers Telegram ?")) {
     return;
   }
 
   try {
-    const reference = nombrePhotos ? await transmettrePhotosTelegram(photos) : "";
+    let reference = "";
+    let transfertFbaManquant = false;
+    if (Object.keys(photosLiees).length) {
+      try { reference = await transmettrePhotosTelegram(photosLiees); }
+      catch { transfertFbaManquant = true; }
+    }
     const response = await fetch(
       TELEGRAM_WORKER_URL,
       {
@@ -840,8 +849,10 @@ async function sendAllTelegram() {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          text:
-            "📦 INVENTAIRE AMAZON FBA\n\n" + text + (reference ? "\n\nPhotos FBA : " + reference : "")
+          text: lignesCodees.length
+            ? "📦 INVENTAIRE AMAZON FBA\n\n" + text + (reference ? "\n\nPhotos FBA : " + reference : "")
+            : "FirstScanner · Photos sans code produit",
+          ...(photos.length ? { photos } : {}),
         })
       }
     );
@@ -854,7 +865,15 @@ async function sendAllTelegram() {
       );
     }
 
-    alert("Inventaire envoyé sur Telegram !");
+    if (photos.length) {
+      const recues = Number(result.photosEnvoyees) || 0;
+      const bilan = recues === photos.length
+        ? `${recues} photo(s) envoyée(s) sur Telegram.`
+        : `Telegram a confirmé ${recues} photo(s) sur ${photos.length}.`;
+      alert(bilan + (transfertFbaManquant ? "\nLa référence d’import automatique FBA n’a pas pu être ajoutée." : ""));
+    } else {
+      alert("Inventaire envoyé sur Telegram !");
+    }
 
   } catch (error) {
 
