@@ -127,8 +127,6 @@ video {
   display: flow-root;
 }
 .item:first-child { border-color:#397598; box-shadow:inset 3px 0 #397598; }
-.history-panel summary { cursor: pointer; font-weight: 700; }
-.history-panel summary span { color: #666; font-size: 13px; font-weight: 400; margin-left: 6px; }
 .history-photo { width: 116px; height: 116px; object-fit: contain; float: left; margin: 0 10px 6px 0; border-radius: 6px; background: #f7f7f7; }
 .history-title { font-size: 13px; margin: 3px 0; overflow-wrap: anywhere; }
 .history-quantity { display: inline-flex; align-items: center; gap: 8px; margin: 5px 0; }
@@ -166,6 +164,27 @@ video {
 #stockSelection::backdrop, #historyActions::backdrop { background: #16243480; }
 #stockSelection header, #historyActions header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 #stockSelection h2, #historyActions h2 { margin: 0; font-size: 20px; }
+#historyActions { max-height: 87dvh; }
+#historyActions > header { position: sticky; top: -16px; z-index: 1; background: #fff; padding: 8px 0; margin-bottom: 8px; }
+#historyActions > header form { margin: 0; }
+.grille-actions:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tuile-action {
+  display: grid; justify-items: start; align-content: start; gap: 8px; min-width: 0;
+  min-height: 96px; padding: 11px; margin: 0; text-align: left; overflow-wrap: anywhere;
+  border: 1px solid var(--bord); border-radius: 13px; background: #f7fafc; color: #183d58;
+}
+.tuile-action:hover { border-color: #397598; background: #edf5fb; }
+.bulle-action {
+  display: grid; place-items: center; width: 36px; aspect-ratio: 1; border-radius: 50%;
+  background: #e2effa; color: #16598c;
+}
+.bulle-action svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tuile-action.telegram .bulle-action { background: #dcefe9; color: #17613e; }
+.tuile-action.etiquettes .bulle-action { background: #fff0d6; color: #8d5100; }
+.tuile-action.effacer { color: #9e2929; border-color: #edcccc; background: #fff8f8; }
+.tuile-action.effacer .bulle-action { color: #9e2929; background: #fae3e3; }
+.detail-action { color: #4a6577; font-size: 12px; font-weight: 400; }
+.retour-actions { margin: 0 0 6px; background: #e9f2f9; color: #183d58; }
 #stockSelectionItems { padding-left: 20px; overflow-wrap: anywhere; }
 #stockSelectionItems li { padding: 8px 0; }
 @media(max-width:420px) {
@@ -227,6 +246,17 @@ small { color: #666; }
 <div id="dernierResultat" class="dernier-resultat" hidden></div>
 </div>
 
+<div class="card" id="manualCard">
+<h3>Saisie manuelle</h3>
+<input id="eanInput" type="text" inputmode="text" autocomplete="off"
+  placeholder="Saisir un nom, SKU, EAN ou FNSKU" aria-label="Nom, SKU, EAN ou FNSKU">
+<div id="manualSuggestions" class="manual-suggestions" role="listbox" hidden></div>
+<div id="manualProductChoice" class="manual-product-choice" hidden></div>
+<label id="manualQuantityLabel" for="manualQuantity" hidden>Quantité à ajouter</label>
+<input id="manualQuantity" type="number" min="1" max="9999" step="1" value="1" aria-label="Quantité à ajouter" hidden>
+<button id="addManualButton" class="full success" type="button" onclick="addManual()">Ajouter le produit</button>
+</div>
+
 <div class="card" id="stockConnectCard">
 <h3>Charger mon stock FBA</h3>
 <p id="stockConnectionStatus">Ouvre FirstScanner depuis l’application FBA, puis clique ici pour récupérer ton stock.</p>
@@ -243,36 +273,6 @@ small { color: #666; }
 <div id="stockResults" class="stock-list"></div>
 <button id="stockMore" class="full" type="button" hidden>Voir plus de produits</button>
 </div>
-
-<div class="card">
-<h3>&#x2328;&#xFE0F; Saisie manuelle</h3>
-
-<input
-id="eanInput"
-type="text"
-inputmode="text"
-autocomplete="off"
-placeholder="Saisir un nom, SKU, EAN ou FNSKU"
->
-<div id="manualSuggestions" class="manual-suggestions" role="listbox" hidden></div>
-<div id="manualProductChoice" class="manual-product-choice" hidden></div>
-<label id="manualQuantityLabel" for="manualQuantity" hidden>Quantité à ajouter</label>
-<input id="manualQuantity" type="number" min="1" max="9999" step="1" value="1" aria-label="Quantité à ajouter" hidden>
-
-<button id="addManualButton" class="full success" onclick="addManual()">
-Ajouter le produit
-</button>
-</div>
-
-
-<div class="card">
-<h3>📋 Historique des scans</h3>
-
-<details class="history-panel">
-<summary>Afficher / masquer la liste (<span id="historySummary">0</span>)</summary>
-<div id="history"></div>
-</details>
-</div>
 </div>
 
 <dialog id="historyActions" aria-labelledby="historyActionsTitle">
@@ -280,23 +280,37 @@ Ajouter le produit
 <h2 id="historyActionsTitle">Actions FirstScanner</h2>
 <form method="dialog"><button type="submit">Fermer</button></form>
 </header>
-<button id="printHistoryLabels" class="full" type="button">Aperçu étiquettes Vevor de l’historique</button>
-
-<button class="full" onclick="exportCSV()">
-📥 Exporter CSV
+<div id="grilleActions" class="grille-actions">
+<button id="ouvrirHistorique" class="tuile-action" type="button">
+  <span class="bulle-action" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></span>
+  <span>Historique des scans</span>
+  <span id="historySummary" class="detail-action">0 produit · 0 unité</span>
 </button>
-
-<button class="full success" onclick="sendAllTelegram()">
-📤 Envoyer vers Telegram
+<button id="printHistoryLabels" class="tuile-action etiquettes" type="button">
+  <span class="bulle-action" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h13l5 6-5 6H3zM6 9v6m3-6v6m3-6v6m3-6v6"/></svg></span>
+  <span>Étiquettes Vevor</span>
 </button>
-
-<button id="returnToFba" class="full" type="button">
-↩ Retour à l’application FBA
+<button class="tuile-action" type="button" onclick="exportCSV()">
+  <span class="bulle-action" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h9l5 5v11H5zM14 4v5h5m-11 4h8m-8 3h8"/></svg></span>
+  <span>Exporter CSV</span>
 </button>
-
-<button class="full danger" onclick="clearHistory()">
-🗑 Effacer l'historique
+<button class="tuile-action telegram" type="button" onclick="sendAllTelegram()">
+  <span class="bulle-action" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 18-6-4 16-5-5-4 2v-5l11-6M3 10l5 2"/></svg></span>
+  <span>Envoyer vers Telegram</span>
 </button>
+<button id="returnToFba" class="tuile-action" type="button">
+  <span class="bulle-action" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m-5-5h12a4 4 0 0 1 4 4v2"/></svg></span>
+  <span>Retour à FBA</span>
+</button>
+<button class="tuile-action effacer" type="button" onclick="clearHistory()">
+  <span class="bulle-action" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16m-14 0 1 13h10l1-13M9 7V4h6v3m-5 3v6m4-6v6"/></svg></span>
+  <span>Effacer l’historique</span>
+</button>
+</div>
+<section id="vueHistorique" hidden>
+<button id="retourActions" class="retour-actions" type="button">← Toutes les actions</button>
+<div id="history"></div>
+</section>
 </dialog>
 
 <nav class="navigation" aria-label="Navigation FirstScanner">
@@ -355,11 +369,6 @@ function save() {
   } catch (_) {
     return false;
   }
-}
-
-function afficherCaptureRecente() {
-  document.querySelector(".history-panel").open = true;
-  return save();
 }
 
 function validEAN(code) {
@@ -453,7 +462,7 @@ async function ajouterPhotoProduit(fichier, produit = null) {
     } else {
       products.unshift({ code_type: "PHOTO", photo, date: new Date().toLocaleString("fr-FR") });
     }
-    const enregistree = afficherCaptureRecente();
+    const enregistree = save();
     resultat.textContent = enregistree
       ? "Photo ajoutée à l’historique de ce téléphone."
       : "Photo affichée pour cette session seulement : le stockage du navigateur est plein.";
@@ -509,7 +518,7 @@ function addEAN(code, produitStock = null, quantite = 1) {
     });
   }
 
-  const enregistre = afficherCaptureRecente();
+  const enregistre = save();
 
   document.getElementById("result").textContent =
     enregistre ? "✅ Produit ajouté : " + code : "Code ajouté pour cette session seulement : " + code;
@@ -549,7 +558,7 @@ function ajouterProduitStockHistorique(produit, quantite) {
       date, photo: "", imageStock: produit.image || ""
     });
   }
-  afficherCaptureRecente();
+  save();
   document.getElementById("result").textContent =
     "✅ " + quantite + " unité(s) ajoutée(s) : " + (produit.titre || sku || code || "Produit du stock");
   confirmerAjout();
@@ -1153,9 +1162,22 @@ document.getElementById("navigationSelection").addEventListener("click", () => {
   renderSelectionStock();
   document.getElementById("stockSelection").showModal();
 });
+const dialogueActions = document.getElementById("historyActions");
+const ouvrirHistorique = document.getElementById("ouvrirHistorique");
+const retourActions = document.getElementById("retourActions");
+function afficherVueActions(historique) {
+  document.getElementById("grilleActions").hidden = historique;
+  document.getElementById("vueHistorique").hidden = !historique;
+  document.getElementById("historyActionsTitle").textContent = historique ? "Historique des scans" : "Actions FirstScanner";
+  dialogueActions.scrollTop = 0;
+  (historique ? retourActions : ouvrirHistorique).focus();
+}
 document.getElementById("navigationActions").addEventListener("click", () => {
-  document.getElementById("historyActions").showModal();
+  dialogueActions.showModal();
+  afficherVueActions(false);
 });
+ouvrirHistorique.addEventListener("click", () => afficherVueActions(true));
+retourActions.addEventListener("click", () => afficherVueActions(false));
 document.getElementById("stockSearch").addEventListener("input", () => {
   limiteStock = taillePageStock;
   renderStock();
