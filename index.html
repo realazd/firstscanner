@@ -322,7 +322,8 @@ function newCarton() {
 
   localStorage.setItem("fba_carton", carton);
 
-  document.getElementById("activeCarton").textContent =
+  
+document.getElementById("activeCarton").textContent =
     carton;
 }
 
@@ -458,6 +459,18 @@ function removeProduct(index) {
   save();
 }
 
+// Export local uniquement vers l'application Amazon_SPAPI qui a ouvert cette page.
+(function exporterVersAmazonSpapi() {
+  const params = new URLSearchParams(location.search);
+  const targetOrigin = params.get("targetOrigin") || "";
+  const origineLocaleAutorisee = /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(targetOrigin);
+  if (params.get("exportFba") !== "1" || !window.opener || !origineLocaleAutorisee) return;
+  window.opener.postMessage({
+    type: "firstscanner-fba-export",
+    produits: products.map(({ ean, quantity, carton, date }) => ({ ean, quantity, carton, date }))
+  }, targetOrigin);
+  setTimeout(() => window.close(), 250);
+})();
 document.getElementById("activeCarton").textContent =
   carton || "Aucun";
 
